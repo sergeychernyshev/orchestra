@@ -23,7 +23,8 @@ export function cleanName(input: unknown): string {
   return /[^\s\u200C\u200D\p{M}]/u.test(name) ? name : '';
 }
 
-export type Playback = { scoreId: string; bpm: number; startAt: number; endAt: number };
+/** rate: how many times faster than written the conductor asked for (1 = as written). */
+export type Playback = { scoreId: string; rate: number; startAt: number; endAt: number };
 
 /** Room state shared with every connected client and used for server-side rendering. */
 export type RoomState = { scoreId: string; setId: string; playback: Playback | null; closed: boolean };
@@ -68,6 +69,9 @@ const LEAD_MIN_MS = 2_000;
 const LEAD_MAX_MS = 20_000;
 const CLOSE_REPLACED = 4000;
 const CLOSE_ENDED = 4001;
+
+const RATE_MIN = 0.5;
+const RATE_MAX = 1.5;
 
 const num = (value: unknown, min: number, max: number): number => {
   const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
@@ -517,7 +521,8 @@ export class OrchestraDO extends DurableObject<Env> {
       case 'start': {
         if (this.playback()) return;
         const startAt = Date.now() + num(message.leadMs, LEAD_MIN_MS, LEAD_MAX_MS);
-        const playback: Playback = { scoreId: score.id, bpm: score.bpm, startAt, endAt: startAt + scoreDurationMs(score) + 1500 };
+        const rate = typeof message.rate === 'number' ? num(message.rate, RATE_MIN, RATE_MAX) : 1;
+        const playback: Playback = { scoreId: score.id, rate, startAt, endAt: startAt + scoreDurationMs(score, rate) + 1500 };
         this.put('playback', JSON.stringify(playback));
         // the alarm returns the room to idle when the piece is over, even if everyone is hibernating
         await this.ctx.storage.setAlarm(playback.endAt);

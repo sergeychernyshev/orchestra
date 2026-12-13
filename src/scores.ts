@@ -1,3 +1,4 @@
+import { tempoMap } from './public/js/tempo.js';
 import odeToJoy from './public/scores/ode-to-joy.json';
 import frereJacques from './public/scores/frere-jacques.json';
 import canonInD from './public/scores/canon-in-d.json';
@@ -11,6 +12,8 @@ export type Score = {
   /** Who entered the notes and under which licence, when the file asks to be credited. */
   credit?: string;
   bpm: number;
+  /** Tempo changes: each mark sets the tempo from its beat on; with ramp it glides to the next mark's tempo. */
+  tempo?: { beat: number; bpm: number; ramp?: boolean }[];
   beatsPerBar: number;
   bars: number;
   parts: Part[];
@@ -27,17 +30,19 @@ export function getScore(id: string | null | undefined): Score | undefined {
   return SCORES.find((score) => score.id === id);
 }
 
-export function scoreDurationMs(score: Score, bpm: number = score.bpm): number {
-  return (score.bars * score.beatsPerBar * 60_000) / bpm;
+/** How long the piece lasts, tempo changes included, when played `rate` times faster than written. */
+export function scoreDurationMs(score: Score, rate = 1): number {
+  return tempoMap(score, rate).msAt(score.bars * score.beatsPerBar);
 }
 
 /** Scores without their notes: what pages need for rendering before the full score is downloaded. */
-export const SCORE_META: Score[] = SCORES.map(({ id, title, composer, credit, bpm, beatsPerBar, bars, parts }) => ({
+export const SCORE_META: Score[] = SCORES.map(({ id, title, composer, credit, bpm, tempo, beatsPerBar, bars, parts }) => ({
   id,
   title,
   composer,
   credit,
   bpm,
+  tempo,
   beatsPerBar,
   bars,
   parts: parts.map(({ id, name, instrument }) => ({ id, name, instrument })),

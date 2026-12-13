@@ -1,4 +1,12 @@
 // Small rendering helpers shared by the player and conductor pages.
+import { tempoMap } from './tempo.js';
+
+let cached = { score: null, rate: 0, tempo: null };
+/** The tempo map of what is playing, rebuilt only when the piece or its speed changes. */
+function tempoOf(score, rate) {
+  if (cached.score !== score || cached.rate !== rate) cached = { score, rate, tempo: tempoMap(score, rate) };
+  return cached.tempo;
+}
 
 /** Updates the big "what is happening now" block and the progress bar from the shared clock. */
 export function renderNow(root, { playback, score, clock, idleTitle, idleDetail = '' }) {
@@ -12,12 +20,12 @@ export function renderNow(root, { playback, score, clock, idleTitle, idleDetail 
   let value = null;
 
   if (playback && score) {
-    const beatMs = 60000 / playback.bpm;
-    const beats = (clock.serverNow() - playback.startAt) / beatMs;
+    const elapsed = clock.serverNow() - playback.startAt;
+    const beats = elapsed < 0 ? -1 : tempoOf(score, playback.rate ?? 1).beatAt(elapsed);
     const totalBeats = score.bars * score.beatsPerBar;
-    if (beats < 0) {
+    if (elapsed < 0) {
       mode = 'countdown';
-      text = String(Math.ceil((-beats * beatMs) / 1000));
+      text = String(Math.ceil(-elapsed / 1000));
       sub = 'Get ready…';
       value = 0;
     } else if (beats < totalBeats) {

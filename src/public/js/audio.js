@@ -2,6 +2,7 @@
 // at the moments the shared (server) clock says each note is due.
 
 import { parsePart } from './score.js';
+import { tempoMap } from './tempo.js';
 
 const LOOKAHEAD_MS = 1200; // how far ahead notes are handed to the audio thread
 const TICK_MS = 200;
@@ -29,6 +30,7 @@ export class Performer extends EventTarget {
   #parts = new Map(); // part id -> { instrument, events }
   #loadId = 0;
   #playback = null;
+  #tempo = null; // beat <-> time for the piece being played, tempo changes included
   #events = [];
   #cursor = 0;
   #timer = 0;
@@ -190,14 +192,6 @@ export class Performer extends EventTarget {
     return this.#playback !== null;
   }
 
-  /** Position of the performance right now: null when idle, negative beats during the count-in. */
-  position() {
-    const pb = this.#playback;
-    if (!pb) return null;
-    const beats = (this.#clock.serverNow() - pb.startAt) / (60000 / pb.bpm);
-    return { beats, secondsToStart: (pb.startAt - this.#clock.serverNow()) / 1000 };
-  }
-
   /** Schedules the given parts of the loaded score. Works mid-piece too (late joiners, reconnects). */
   play(playback, partIds) {
     this.stop();
@@ -211,6 +205,7 @@ export class Performer extends EventTarget {
       .sort((a, b) => a.beat - b.beat);
     this.#cursor = 0;
     this.#playback = playback;
+    this.#tempo = tempoMap(this.score, playback.rate ?? 1);
 
     this.#bus = this.#ctx.createGain();
     // a device covering several parts must not get louder (and clip) with each one
@@ -247,16 +242,17 @@ export class Performer extends EventTarget {
   #tick() {
     const pb = this.#playback;
     if (!pb || !this.audioReady) return;
-    const beatMs = 60000 / pb.bpm;
+    const tempo = this.#tempo;
     const now = this.#clock.serverNow();
 
     while (this.#cursor < this.#events.length) {
       const event = this.#events[this.#cursor];
-      const at = pb.startAt + event.beat * beatMs;
+      const offset = tempo.msAt(event.beat);
+      const at = pb.startAt + offset;
       if (at > now + LOOKAHEAD_MS) break;
       this.#cursor++;
       if (at < now - LATE_TOLERANCE_MS) continue;
-      this.#note(event.instrument, event.midi, this.#audioTime(at), (event.dur * beatMs) / 1000, this.#bus);
+      this.#note(event.instrument, event.midi, this.#audioTime(at), (tempo.msAt(event.beat + event.dur) - offset) / 1000, this.#bus);
     }
   }
 
