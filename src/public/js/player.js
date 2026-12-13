@@ -4,7 +4,6 @@ import { Performer, runCheck, keepAwake } from './audio.js';
 import { renderNow, QUALITY_LABEL } from './ui.js';
 
 const NAME_KEY = 'orchestra:name';
-const TRIM_KEY = 'orchestra:trim';
 
 class OrchestraPlayer extends HTMLElement {
   connectedCallback() {
@@ -47,19 +46,6 @@ class OrchestraPlayer extends HTMLElement {
 
     const partSelect = $('[data-part]');
     partSelect.addEventListener('change', () => room.send({ type: 'part', partId: partSelect.value }));
-
-    const trim = $('[data-trim]');
-    const applyTrim = () => {
-      performer.trim = Number(trim.value);
-      $('[data-trim-out]').textContent = `${trim.value} ms`;
-    };
-    trim.value = localStorage.getItem(TRIM_KEY) ?? '0';
-    applyTrim();
-    trim.addEventListener('input', () => {
-      applyTrim();
-      localStorage.setItem(TRIM_KEY, trim.value);
-      update();
-    });
 
     $('[data-test]').addEventListener('click', async () => {
       await performer.unlock();
@@ -186,6 +172,8 @@ class OrchestraPlayer extends HTMLElement {
     };
 
     function update() {
+      // latency compensation is set by the director, who can hear which device is off
+      performer.trim = you?.trim ?? 0;
       reconcile();
       renderExtra();
       renderChecks();

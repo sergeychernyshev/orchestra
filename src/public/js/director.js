@@ -62,14 +62,31 @@ class OrchestraDirector extends HTMLElement {
         rtt: cell(row, 'num'),
         jitter: cell(row, 'num'),
         latency: cell(row, 'num'),
+        trim: cell(row, 'trim'),
       };
+      const trim = document.createElement('input');
+      trim.type = 'number';
+      trim.min = -500;
+      trim.max = 500;
+      trim.step = 5;
+      trim.setAttribute('aria-label', 'Latency compensation in milliseconds');
+      trim.addEventListener('change', () => room.send({ type: 'trim', playerId: info.id, trim: Number(trim.value) || 0 }));
+      const test = document.createElement('button');
+      test.type = 'button';
+      test.textContent = 'Test';
+      test.title = 'Sound check with only this player and this device';
+      test.addEventListener('click', async () => {
+        await performer.unlock();
+        room.send({ type: 'check', playerId: info.id });
+      });
+      cells.trim.append(trim, ' ms ', test);
       const select = document.createElement('select');
       select.setAttribute('aria-label', 'Part');
       select.addEventListener('change', () => room.send({ type: 'assign', playerId: info.id, partId: select.value }));
       const extra = document.createElement('small');
       extra.className = 'extra';
       cells.part.append(select, extra);
-      return { row, cells, select, extra, scoreId: null };
+      return { row, cells, select, extra, trim, test, scoreId: null };
     };
 
     const badge = (td, status, text) => {
@@ -82,7 +99,9 @@ class OrchestraDirector extends HTMLElement {
     };
 
     const renderRow = (entry) => {
-      const { info, cells, select, extra } = entry;
+      const { info, cells, select, extra, trim, test } = entry;
+      if (document.activeElement !== trim) trim.value = info.trim ?? 0;
+      test.disabled = Boolean(state.playback);
       const s = info.status;
       cells.name.textContent = info.name || '(joining…)';
 
@@ -106,7 +125,7 @@ class OrchestraDirector extends HTMLElement {
       cells.offset.textContent = s.samples ? formatOffset(s.offset) : '…';
       cells.rtt.textContent = s.samples ? `${Math.round(s.rtt)} ms` : '…';
       cells.jitter.textContent = quality === 'syncing' ? '…' : `±${s.jitter.toFixed(1)} ms`;
-      cells.latency.textContent = `${Math.round(s.latency)} ${s.trim < 0 ? '−' : '+'} ${Math.abs(s.trim)} ms`;
+      cells.latency.textContent = `${Math.round(s.latency)} ms`;
     };
 
     const upsert = (info) => {

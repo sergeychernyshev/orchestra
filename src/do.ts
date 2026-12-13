@@ -16,12 +16,19 @@ export type PlayerStatus = {
   loaded: number; // resources downloaded and decoded
   total: number; // resources needed
   audio: boolean; // audio output unlocked by a user gesture
-  trim: number; // manual latency compensation, ms
+  trim: number; // latency compensation the device is applying, ms
   latency: number; // output latency reported by the device, ms
 };
 
 /** partId is the player's own part; extra lists parts they also cover while the room is short of players. */
-export type PlayerInfo = { id: string; name: string; partId: string | null; extra: string[]; status: PlayerStatus | null };
+export type PlayerInfo = {
+  id: string;
+  name: string;
+  partId: string | null;
+  extra: string[];
+  trim: number; // latency compensation set by the director, ms; positive plays earlier
+  status: PlayerStatus | null;
+};
 
 type Role = 'director' | 'player' | 'screen';
 type Attachment = {
@@ -30,6 +37,7 @@ type Attachment = {
   name: string;
   partId: string | null;
   extra: string[];
+  trim: number;
   joinedAt: number;
   status: PlayerStatus | null;
 };
@@ -60,6 +68,10 @@ export class OrchestraDO extends DurableObject<Env> {
         updated_at INTEGER NOT NULL
       );
     `);
+    // added after the first release: rooms created before it lack the column
+    try {
+      this.sql.exec('ALTER TABLE players ADD COLUMN trim INTEGER NOT NULL DEFAULT 0');
+    } catch (err) {}
   }
 
   // ---------- storage helpers ----------
@@ -79,11 +91,13 @@ export class OrchestraDO extends DurableObject<Env> {
 
   private savePlayer(a: Attachment) {
     this.sql.exec(
-      `INSERT INTO players (id, name, part_id, updated_at) VALUES (?, ?, ?, ?)
-       ON CONFLICT (id) DO UPDATE SET name = excluded.name, part_id = excluded.part_id, updated_at = excluded.updated_at`,
+      `INSERT INTO players (id, name, part_id, trim, updated_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET
+         name = excluded.name, part_id = excluded.part_id, trim = excluded.trim, updated_at = excluded.updated_at`,
       a.id,
       a.name,
       a.partId,
+      a.trim ?? 0,
       Date.now(),
     );
   }
@@ -165,23 +179,42 @@ export class OrchestraDO extends DurableObject<Env> {
         name: '',
         partId: null,
         extra: [],
+        trim: 0,
         joinedAt: Date.now(),
         status: null,
       };
     } else if (token) {
       if (!(await this.checkToken(token))) return new Response('Invalid token', { status: 403 });
-      attachment = { role: 'director', id: 'director', name: 'Director', partId: null, extra: [], joinedAt: Date.now(), status: null };
+      attachment = {
+        role: 'director',
+        id: 'director',
+        name: 'Director',
+        partId: null,
+        extra: [],
+        trim: 0,
+        joinedAt: Date.now(),
+        status: null,
+      };
     } else {
       const id = /^[0-9a-f-]{36}$/.test(sessionId) ? sessionId : crypto.randomUUID();
       const known = this.sql
-        .exec<{ name: string; part_id: string | null }>('SELECT name, part_id FROM players WHERE id = ?', id)
+        .exec<{ name: string; part_id: string | null; trim: number }>('SELECT name, part_id, trim FROM players WHERE id = ?', id)
         .toArray()[0];
       // a device that reconnects (or opens a second tab) replaces its previous connection
       for (const old of this.ctx.getWebSockets(`id:${id}`)) old.close(CLOSE_REPLACED, 'Replaced by a newer connection');
 
       const score = this.score();
       const partId = score.parts.some((p) => p.id === known?.part_id) ? known!.part_id : this.leastPopulatedPart(score);
-      attachment = { role: 'player', id, name: known?.name ?? '', partId, extra: [], joinedAt: Date.now(), status: null };
+      attachment = {
+        role: 'player',
+        id,
+        name: known?.name ?? '',
+        partId,
+        extra: [],
+        trim: known?.trim ?? 0,
+        joinedAt: Date.now(),
+        status: null,
+      };
       this.savePlayer(attachment);
     }
 
@@ -218,7 +251,7 @@ export class OrchestraDO extends DurableObject<Env> {
   }
 
   private info(a: Attachment): PlayerInfo {
-    return { id: a.id, name: a.name, partId: a.partId, extra: a.extra ?? [], status: a.status };
+    return { id: a.id, name: a.name, partId: a.partId, extra: a.extra ?? [], trim: a.trim ?? 0, status: a.status };
   }
 
   private roster(except?: WebSocket): PlayerInfo[] {
@@ -438,12 +471,31 @@ export class OrchestraDO extends DurableObject<Env> {
         this.broadcast({ type: 'state', state: this.roomState() });
         return;
 
+      case 'trim': {
+        // latency compensation is the director's call: they are the one who can hear which device is off
+        for (const target of this.ctx.getWebSockets(`id:${String(message.playerId)}`)) {
+          const t = this.attachment(target);
+          if (t.role !== 'player') continue;
+          t.trim = Math.round(num(message.trim, -500, 500));
+          this.updatePlayer(target, t, true);
+          this.send(target, { type: 'you', you: this.info(t) });
+        }
+        return;
+      }
+
       case 'check': {
         // sound / time check: every device plays the same clicks at the same server times
         if (this.playback()) return;
         const intervalMs = 500;
         const startAt = Math.ceil((Date.now() + 1500) / intervalMs) * intervalMs;
-        this.broadcast({ type: 'check', startAt, count: 8, intervalMs });
+        const check = { type: 'check', startAt, count: 8, intervalMs };
+        if (message.playerId === undefined) {
+          this.broadcast(check);
+          return;
+        }
+        // solo check: one player against the director's own device, to judge and correct that player's latency
+        for (const target of this.ctx.getWebSockets(`id:${String(message.playerId)}`)) this.send(target, check);
+        this.toDirectors(check);
         return;
       }
     }

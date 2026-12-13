@@ -46,13 +46,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
             <li data-check="audio">Audio <span></span></li>
           </ul>
 
-          <details class="card">
-            <summary>Sound settings</summary>
-            <p><button type="button" data-test>Play a test note</button></p>
-            <label for="trim">Latency compensation <output data-trim-out>0 ms</output></label>
-            <input id="trim" data-trim type="range" min="-300" max="300" step="5" value="0" />
-            <p class="hint">During the director's sound check, raise this if your clicks are late (Bluetooth speakers usually are), lower it if they are early.</p>
-          </details>
+          <p><button type="button" data-test>Play a test note</button></p>
         </section>
 
         <noscript><p class="error">This page needs JavaScript to keep time and make sound.</p></noscript>

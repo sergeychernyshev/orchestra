@@ -539,3 +539,20 @@ orchestra-screen {
     max-width: 60vh;
   }
 }
+
+td.trim input {
+  width: 5rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.4rem;
+  text-align: right;
+}
+
+td.trim button {
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  margin-left: 0.4rem;
+}
+
+.hint a {
+  color: var(--accent);
+}

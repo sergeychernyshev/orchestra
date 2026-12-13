@@ -20,10 +20,15 @@ custom elements (`<orchestra-player>`, `<orchestra-director>`); there is no fram
 4. **The director's table** shows, per player: readiness, download progress, audio state, sync quality, clock offset,
    network round trip, jitter, and output latency plus manual compensation.
 5. **Sound check** makes all devices click and flash eight times at the same instants, so you can hear and see whether
-   they agree. A device that is audibly off (Bluetooth speakers usually are) adjusts _Latency compensation_ under
-   _Sound settings_.
+   they agree. For a device that is audibly off (Bluetooth speakers usually are), its _Test_ button runs the check with
+   only that device and the director's, and the director sets its _Compensation_ in milliseconds. Players cannot
+   change it; the value is remembered for that device in the room.
 6. **Start** schedules the piece a few seconds in the future in server time. Every device converts that to its own
    audio clock and plays its part. Late joiners and reconnecting devices drop in mid-piece at the right place.
+
+The director page links to a **big-screen view** (`/ABC-123/screen`) to project behind you: the join QR code and
+address, the number of players who have joined, and the countdown and bar position during the piece. It is public and
+read-only.
 
 ### Time synchronisation
 
@@ -38,7 +43,7 @@ clock onto the audio timeline (including the device's reported output latency), 
 notes to the audio thread about a second in advance.
 
 What software cannot measure is latency the device does not report (Bluetooth, some Android phones) — that is what
-the sound check and the per-device compensation slider are for.
+the sound check and the director's per-device compensation are for.
 
 ### Durable Object
 
@@ -50,7 +55,7 @@ the sound check and the per-device compensation slider are for.
   the object hibernates.
 - **An alarm** returns the room to idle when the piece ends.
 
-Messages are JSON with a `type`: `sync`, `hello`, `part`, `status` from players; `assign`, `score`, `check`, `start`,
+Messages are JSON with a `type`: `sync`, `hello`, `part`, `status` from players; `assign`, `trim`, `score`, `check`, `start`,
 `stop` from the director; `welcome`, `state`, `you`, `roster`, `player`, `left`, `check` from the room.
 
 ## Scores and sounds
