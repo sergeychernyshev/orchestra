@@ -1,7 +1,7 @@
 import { Room, roomData } from './room.js';
 import { ClockSync, syncQuality } from './clock.js';
-import { Performer, runCheck, keepAwake } from './audio.js';
-import { renderNow, renderParts, QUALITY_LABEL } from './ui.js';
+import { Performer, runCheck, keepAwake, releaseAwake } from './audio.js';
+import { renderNow, renderParts, showCurtain, QUALITY_LABEL } from './ui.js';
 import { CHIRP_HZ, PATTERN } from './calibrate.js';
 
 const NAME_KEY = 'orchestra:name';
@@ -20,6 +20,7 @@ class OrchestraPlayer extends HTMLElement {
     let joined = false;
     let replaced = false;
     let playingKey = null;
+    let ended = false;
 
     const score = () => data.scores.find((s) => s.id === state.scoreId);
 
@@ -86,6 +87,14 @@ class OrchestraPlayer extends HTMLElement {
     // calibration: the conductor's microphone listens for these to measure this device's real latency
     room.addEventListener('chirp', (e) => PATTERN.forEach((ms) => performer.chirp(e.detail.startAt + ms, CHIRP_HZ)));
     room.addEventListener('close', () => update());
+    // the conductor closed the room: stop everything this page was keeping alive and say goodbye
+    room.addEventListener('ended', () => {
+      ended = true;
+      clearTimeout(reportTimer);
+      performer.shutdown();
+      releaseAwake();
+      showCurtain();
+    });
     room.addEventListener('replaced', () => {
       replaced = true;
       performer.stop();
@@ -186,6 +195,7 @@ class OrchestraPlayer extends HTMLElement {
     };
 
     function update() {
+      if (ended) return;
       // latency compensation is set by the conductor, who can hear which device is off
       performer.trim = you?.trim ?? 0;
       reconcile();
@@ -195,6 +205,7 @@ class OrchestraPlayer extends HTMLElement {
     }
 
     const frame = () => {
+      if (ended) return;
       const allSet = room.connected && clock.synced && performer.ready && performer.audioReady;
       renderNow(this, {
         playback: state.playback,

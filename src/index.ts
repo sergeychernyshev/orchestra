@@ -4,6 +4,7 @@ import { renderLanding } from './templates/landing';
 import { renderPlayer } from './templates/player';
 import { renderConductor } from './templates/conductor';
 import { renderScreen } from './templates/screen';
+import { renderClosed } from './templates/layout';
 
 export { OrchestraDO } from './do';
 
@@ -89,12 +90,14 @@ export default {
 
       if (parts.length === 1) {
         const state = await stub.getState();
+        if (state.closed) return html(renderClosed(roomId));
         return html(renderPlayer(roomId, state, getScore(state.scoreId)!));
       }
 
       // Big-screen view to project behind the conductor: QR code and head count, nothing secret
       if (parts.length === 2 && parts[1] === 'screen') {
         const [state, count] = await Promise.all([stub.getState(), stub.getPlayerCount()]);
+        if (state.closed) return html(renderClosed(roomId));
         return html(renderScreen(roomId, `${url.origin}/${roomId}`, state, count));
       }
 

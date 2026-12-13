@@ -214,6 +214,14 @@ export class Performer extends EventTarget {
     this.#changed();
   }
 
+  /** The room has closed: give the audio hardware back to the device. */
+  shutdown() {
+    this.stop();
+    this.#loadId++;
+    silentLoop?.pause();
+    this.#ctx?.close().catch(() => {});
+  }
+
   stop() {
     if (!this.#playback) return;
     clearInterval(this.#timer);
@@ -370,10 +378,28 @@ export function runCheck(performer, clock, { startAt, count, intervalMs }) {
 }
 
 /** Keeps the screen on: a sleeping phone suspends its audio and timers. */
+let wantAwake = false;
+let wakeLock = null;
+
+async function requestWakeLock() {
+  if (!wantAwake || document.hidden) return;
+  try {
+    wakeLock = (await navigator.wakeLock?.request('screen')) ?? null;
+  } catch {}
+}
+
 export function keepAwake() {
-  const request = () => navigator.wakeLock?.request('screen').catch(() => {});
-  request();
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) request();
-  });
+  if (wantAwake) return;
+  wantAwake = true;
+  requestWakeLock();
+  // the browser drops the lock whenever the page is hidden
+  document.addEventListener('visibilitychange', requestWakeLock);
+}
+
+/** The room has closed: let the screen sleep again. */
+export function releaseAwake() {
+  wantAwake = false;
+  document.removeEventListener('visibilitychange', requestWakeLock);
+  wakeLock?.release().catch(() => {});
+  wakeLock = null;
 }
