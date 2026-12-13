@@ -11,6 +11,7 @@
     "cf-typegen": "wrangler types",
     "typecheck": "tsc",
     "samples": "node scripts/generate-samples.mjs",
+    "import-midi": "node scripts/import-midi.mjs",
     "prettier": "prettier --write ."
   },
   "devDependencies": {

@@ -1,11 +1,15 @@
 import odeToJoy from './public/scores/ode-to-joy.json';
 import frereJacques from './public/scores/frere-jacques.json';
+import canonInD from './public/scores/canon-in-d.json';
+import mountainKing from './public/scores/mountain-king.json';
 
 export type Part = { id: string; name: string; instrument: string };
 export type Score = {
   id: string;
   title: string;
   composer: string;
+  /** Who entered the notes and under which licence, when the file asks to be credited. */
+  credit?: string;
   bpm: number;
   beatsPerBar: number;
   bars: number;
@@ -16,7 +20,7 @@ export type Score = {
  * The score files live in src/public/scores so players' devices can download them;
  * the worker imports the same files to know titles, parts and durations.
  */
-export const SCORES: Score[] = [odeToJoy, frereJacques];
+export const SCORES: Score[] = [odeToJoy, frereJacques, canonInD, mountainKing];
 export const DEFAULT_SCORE_ID = SCORES[0].id;
 
 export function getScore(id: string | null | undefined): Score | undefined {
@@ -28,10 +32,11 @@ export function scoreDurationMs(score: Score, bpm: number = score.bpm): number {
 }
 
 /** Scores without their notes: what pages need for rendering before the full score is downloaded. */
-export const SCORE_META: Score[] = SCORES.map(({ id, title, composer, bpm, beatsPerBar, bars, parts }) => ({
+export const SCORE_META: Score[] = SCORES.map(({ id, title, composer, credit, bpm, beatsPerBar, bars, parts }) => ({
   id,
   title,
   composer,
+  credit,
   bpm,
   beatsPerBar,
   bars,

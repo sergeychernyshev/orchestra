@@ -1,7 +1,7 @@
 import { RoomState } from '../do';
 import { SCORE_META } from '../scores';
 import { SET_META } from '../sets';
-import { curtain, esc, joinQr, layout, setCredit } from './layout';
+import { curtain, esc, joinQr, layout, credits } from './layout';
 
 export const playersLabel = (count: number) => (count === 1 ? 'player' : 'players');
 
@@ -35,7 +35,7 @@ export function renderScreen(roomId: string, joinUrl: string, state: RoomState, 
         </div>
         <progress data-progress value="0" max="1" hidden></progress>
       </div>
-      ${setCredit(state.setId, 'credit')}
+      ${credits(state, 'credit')}
     </orchestra-screen>
     ${curtain(false)}`,
   });

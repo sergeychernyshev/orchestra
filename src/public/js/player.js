@@ -1,7 +1,7 @@
 import { Room, roomData } from './room.js';
 import { ClockSync, syncQuality } from './clock.js';
 import { Performer, runCheck, keepAwake, releaseAwake } from './audio.js';
-import { renderNow, renderParts, renderCredit, showCurtain, QUALITY_LABEL } from './ui.js';
+import { renderNow, renderParts, renderCredit, renderScoreCredit, showCurtain, QUALITY_LABEL } from './ui.js';
 import { CHIRP_HZ, PATTERN } from './calibrate.js';
 
 const NAME_KEY = 'orchestra:name';
@@ -72,6 +72,7 @@ class OrchestraPlayer extends HTMLElement {
       $('[data-score-composer]').textContent = s.composer;
       performer.load(s.id, state.setId);
       renderCredit(document, data.sets, state.setId);
+      renderScoreCredit(document, score());
     };
 
     const applyState = (next) => {

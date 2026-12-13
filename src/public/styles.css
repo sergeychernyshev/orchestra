@@ -778,6 +778,12 @@ orchestra-conductor.closed main > :not([data-closed]) {
   color: inherit;
 }
 
+/* the two credit lines read as one block */
+.credit + .credit,
+.hint + .hint[data-score-credit] {
+  margin-top: -0.6rem;
+}
+
 orchestra-screen .credit {
   grid-column: 1 / -1;
   font-size: min(1.5vw, 3vh);

@@ -1,0 +1,117 @@
+{
+  "flute": { "name": "Flute", "gm": "flute", "sustain": true, "gain": 0.5, "low": 60, "high": 96, "fallback": "flute", "icon": "flute" },
+  "oboe": { "name": "Oboe", "gm": "oboe", "sustain": true, "gain": 0.45, "low": 58, "high": 91, "fallback": "flute", "icon": "clarinet" },
+  "clarinet": {
+    "name": "Clarinet",
+    "gm": "clarinet",
+    "sustain": true,
+    "gain": 0.5,
+    "low": 50,
+    "high": 92,
+    "fallback": "flute",
+    "icon": "clarinet"
+  },
+  "bassoon": {
+    "name": "Bassoon",
+    "gm": "bassoon",
+    "sustain": true,
+    "gain": 0.5,
+    "low": 34,
+    "high": 73,
+    "fallback": "cello",
+    "icon": "clarinet"
+  },
+  "horn": {
+    "name": "Horn",
+    "gm": "french_horn",
+    "sustain": true,
+    "gain": 0.5,
+    "low": 41,
+    "high": 77,
+    "fallback": "cello",
+    "icon": "trumpet"
+  },
+  "trumpet": {
+    "name": "Trumpet",
+    "gm": "trumpet",
+    "sustain": true,
+    "gain": 0.45,
+    "low": 54,
+    "high": 87,
+    "fallback": "flute",
+    "icon": "trumpet"
+  },
+  "trombone": {
+    "name": "Trombone",
+    "gm": "trombone",
+    "sustain": true,
+    "gain": 0.5,
+    "low": 40,
+    "high": 73,
+    "fallback": "cello",
+    "icon": "trumpet"
+  },
+  "tuba": { "name": "Tuba", "gm": "tuba", "sustain": true, "gain": 0.55, "low": 28, "high": 58, "fallback": "cello", "icon": "trumpet" },
+  "timpani": {
+    "name": "Timpani",
+    "gm": "timpani",
+    "sustain": false,
+    "gain": 0.8,
+    "low": 36,
+    "high": 57,
+    "fallback": "timpani",
+    "icon": "timpani"
+  },
+  "marimba": {
+    "name": "Marimba",
+    "gm": "marimba",
+    "sustain": false,
+    "gain": 0.6,
+    "low": 45,
+    "high": 96,
+    "fallback": "marimba",
+    "icon": "marimba"
+  },
+  "harp": {
+    "name": "Harp",
+    "gm": "orchestral_harp",
+    "sustain": false,
+    "gain": 0.6,
+    "low": 36,
+    "high": 99,
+    "fallback": "marimba",
+    "icon": "harp"
+  },
+  "piano": {
+    "name": "Piano",
+    "gm": "acoustic_grand_piano",
+    "sustain": true,
+    "gain": 0.6,
+    "low": 28,
+    "high": 103,
+    "fallback": "marimba",
+    "icon": "piano"
+  },
+  "violin": {
+    "name": "Violin",
+    "gm": "violin",
+    "sustain": true,
+    "gain": 0.45,
+    "low": 55,
+    "high": 97,
+    "fallback": "violin",
+    "icon": "violin"
+  },
+  "viola": { "name": "Viola", "gm": "viola", "sustain": true, "gain": 0.5, "low": 48, "high": 87, "fallback": "violin", "icon": "violin" },
+  "cello": { "name": "Cello", "gm": "cello", "sustain": true, "gain": 0.55, "low": 36, "high": 78, "fallback": "cello", "icon": "cello" },
+  "contrabass": {
+    "name": "Double bass",
+    "gm": "contrabass",
+    "sustain": true,
+    "gain": 0.6,
+    "low": 28,
+    "high": 61,
+    "fallback": "cello",
+    "icon": "cello"
+  }
+}

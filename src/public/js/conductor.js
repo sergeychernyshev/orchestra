@@ -1,7 +1,7 @@
 import { Room, roomData } from './room.js';
 import { ClockSync, syncQuality } from './clock.js';
 import { Performer, runCheck } from './audio.js';
-import { renderNow, renderParts, renderCredit, formatOffset, QUALITY_LABEL } from './ui.js';
+import { renderNow, renderParts, renderCredit, renderScoreCredit, formatOffset, QUALITY_LABEL } from './ui.js';
 import { CHIRP_HZ, PATTERN, openMic, measure } from './calibrate.js';
 
 const isReady = (p) =>
@@ -323,6 +323,7 @@ class OrchestraConductor extends HTMLElement {
       setSelect.value = state.setId;
       setSelect.disabled = playing;
       renderCredit(document, data.sets, state.setId);
+      renderScoreCredit(document, score());
       checkButton.disabled = playing || calibrating || !room.connected || list.length === 0;
       calibrateAll.disabled = playing || calibrating || !room.connected || ready === 0;
       for (const entry of players.values()) entry.auto.disabled = playing || calibrating || !isReady(entry.info);
