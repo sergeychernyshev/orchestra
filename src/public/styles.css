@@ -73,7 +73,7 @@ main {
 }
 
 .conductor main {
-  max-width: 68rem;
+  max-width: 84rem;
 }
 
 h1 {
@@ -401,6 +401,7 @@ details[open] summary {
 /* conductor */
 .invite {
   display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
   align-items: center;
 }
@@ -442,7 +443,10 @@ details[open] summary {
 
 .controls .buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
+  /* three buttons need more room than one select: give them a row of their own */
+  grid-column: 1 / -1;
 }
 
 .controls .buttons button {
@@ -660,6 +664,7 @@ td.trim button {
 /* closing the room */
 .card.end {
   display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
   align-items: center;
   justify-content: space-between;
@@ -769,4 +774,82 @@ orchestra-screen .credit {
 
 .test button {
   width: 100%;
+}
+
+/*
+ * The players table has eleven columns. Where its card is too narrow for them, each player becomes a small
+ * card instead: name and parts on top, the readings as labelled values, the compensation controls below.
+ */
+.table-wrap {
+  container-type: inline-size;
+}
+
+@container (max-width: 76rem) {
+  table,
+  tbody {
+    display: block;
+  }
+
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  tbody tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+    gap: 0.5rem 0.75rem;
+    align-items: end;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  tbody td {
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+
+  tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  tbody td.num {
+    text-align: left;
+  }
+
+  tbody td.name {
+    grid-column: 1 / -1;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    font-size: 1.05rem;
+  }
+
+  tbody td.name::before,
+  tbody td.parts-cell::before {
+    display: none;
+  }
+
+  tbody td.parts-cell,
+  tbody td.trim,
+  .empty td {
+    grid-column: 1 / -1;
+  }
+
+  tbody td.trim {
+    white-space: normal;
+  }
+
+  tbody td.parts-cell .parts {
+    justify-content: flex-start;
+    margin: 0;
+  }
 }

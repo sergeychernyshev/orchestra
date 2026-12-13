@@ -47,9 +47,12 @@ class OrchestraConductor extends HTMLElement {
 
     // ---------- roster ----------
 
+    // each cell carries its column's heading, shown when the table is laid out as cards on narrow screens
+    const headings = [...roster.closest('table').querySelectorAll('thead th')].map((th) => th.textContent);
     const cell = (row, className = '') => {
       const td = row.insertCell();
       td.className = className;
+      td.dataset.label = headings[td.cellIndex] ?? '';
       return td;
     };
 
@@ -57,7 +60,7 @@ class OrchestraConductor extends HTMLElement {
       const row = roster.insertRow();
       const cells = {
         name: cell(row, 'name'),
-        part: cell(row),
+        part: cell(row, 'parts-cell'),
         ready: cell(row),
         sounds: cell(row),
         audio: cell(row),
