@@ -21,9 +21,10 @@ custom elements (`<orchestra-player>`, `<orchestra-director>`); there is no fram
 4. **The director's table** shows, per player: readiness, download progress, audio state, sync quality, clock offset,
    network round trip, jitter, and output latency plus manual compensation.
 5. **Sound check** makes all devices click and flash eight times at the same instants, so you can hear and see whether
-   they agree. For a device that is audibly off (Bluetooth speakers usually are), its _Test_ button runs the check with
-   only that device and the director's, and the director sets its _Compensation_ in milliseconds. Players cannot
-   change it; the value is remembered for that device in the room.
+   they agree. **Calibrate** corrects a device that is off: it plays a pattern of chirps, the director's device listens
+   through its microphone and sets that device's _Compensation_. _Calibrate all_ does every ready player in turn. The
+   value can also be typed in by hand, and _Test_ runs the check with only that device and the director's. Players
+   cannot change it; it is remembered for that device in the room.
 6. **Start** schedules the piece a few seconds in the future in server time. Every device converts that to its own
    audio clock and plays its part. Late joiners and reconnecting devices drop in mid-piece at the right place.
 
@@ -43,8 +44,12 @@ Notes are scheduled on the Web Audio clock, not with timers: `AudioContext.getOu
 clock onto the audio timeline (including the device's reported output latency), and a look-ahead scheduler hands
 notes to the audio thread about a second in advance.
 
-What software cannot measure is latency the device does not report (Bluetooth, some Android phones) — that is what
-the sound check and the director's per-device compensation are for.
+What a device cannot know by itself is latency it does not report (Bluetooth, some Android phones). Calibration
+measures it from outside (`src/public/js/calibrate.js`): the director's device first records its own chirps as a
+reference, then each player's, and corrects the player by the difference — so the microphone's own delay cancels out
+and everyone is aligned to the director's speaker as heard from where the director stands (sound travels about 3 ms
+per metre). The chirps are found by tracking the loudness of their 3 kHz tone and sliding the expected, unevenly
+spaced pattern over the recording; a device that is not clearly heard is left unchanged.
 
 ### Durable Object
 
@@ -56,7 +61,7 @@ the sound check and the director's per-device compensation are for.
   the object hibernates.
 - **An alarm** returns the room to idle when the piece ends.
 
-Messages are JSON with a `type`: `sync`, `hello`, `part`, `status` from players; `assign`, `trim`, `score`, `check`, `start`,
+Messages are JSON with a `type`: `sync`, `hello`, `part`, `status` from players; `assign`, `trim`, `chirp`, `score`, `check`, `start`,
 `stop` from the director; `welcome`, `state`, `you`, `roster`, `player`, `left`, `check` from the room.
 
 ## Scores and sounds

@@ -2,6 +2,7 @@ import { Room, roomData } from './room.js';
 import { ClockSync, syncQuality } from './clock.js';
 import { Performer, runCheck } from './audio.js';
 import { renderNow, formatOffset, QUALITY_LABEL } from './ui.js';
+import { CHIRP_HZ, PATTERN, openMic, measure } from './calibrate.js';
 
 const isReady = (p) =>
   Boolean(p.name && p.status && p.status.audio && p.status.samples >= 5 && p.status.total > 0 && p.status.loaded === p.status.total);
@@ -79,14 +80,19 @@ class OrchestraDirector extends HTMLElement {
         await performer.unlock();
         room.send({ type: 'check', playerId: info.id });
       });
-      cells.trim.append(trim, ' ms ', test);
+      const auto = document.createElement('button');
+      auto.type = 'button';
+      auto.textContent = 'Calibrate';
+      auto.title = 'Measure this device with the microphone and set its compensation';
+      auto.addEventListener('click', () => calibrate([info.id]));
+      cells.trim.append(trim, ' ms ', test, auto);
       const select = document.createElement('select');
       select.setAttribute('aria-label', 'Part');
       select.addEventListener('change', () => room.send({ type: 'assign', playerId: info.id, partId: select.value }));
       const extra = document.createElement('small');
       extra.className = 'extra';
       cells.part.append(select, extra);
-      return { row, cells, select, extra, trim, test, scoreId: null };
+      return { row, cells, select, extra, trim, test, auto, scoreId: null };
     };
 
     const badge = (td, status, text) => {
@@ -102,6 +108,7 @@ class OrchestraDirector extends HTMLElement {
       const { info, cells, select, extra, trim, test } = entry;
       if (document.activeElement !== trim) trim.value = info.trim ?? 0;
       test.disabled = Boolean(state.playback);
+      entry.auto.disabled = Boolean(state.playback) || calibrating || !isReady(info);
       const s = info.status;
       cells.name.textContent = info.name || '(joining…)';
 
@@ -151,6 +158,88 @@ class OrchestraDirector extends HTMLElement {
       for (const id of [...players.keys()]) if (!ids.has(id)) remove(id);
       list.forEach(upsert);
     };
+
+    // ---------- automatic latency calibration ----------
+
+    let calibrating = false;
+    const calibrateAll = $('[data-calibrate]');
+    const calibrationStatus = $('[data-calibration]');
+    const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    /** Resolves with the schedule the room gave this player's chirps, or null if the room did not answer. */
+    const requestChirp = (playerId) =>
+      new Promise((resolve) => {
+        const done = (value) => {
+          clearTimeout(timer);
+          room.removeEventListener('chirp', onChirp);
+          resolve(value);
+        };
+        const onChirp = (e) => e.detail.playerId === playerId && done(e.detail);
+        const timer = setTimeout(() => done(null), 3000);
+        room.addEventListener('chirp', onChirp);
+        room.send({ type: 'chirp', playerId });
+      });
+
+    async function calibrate(ids) {
+      if (calibrating || state.playback) return;
+      calibrating = true;
+      update();
+      const say = (text) => (calibrationStatus.textContent = text);
+      const results = [];
+      let mic;
+      try {
+        await performer.unlock();
+        say('Waiting for microphone access…');
+        mic = await openMic(performer);
+
+        // 1. the reference: where this device's own chirps land in its own microphone
+        say('Listening to this device as the reference…');
+        const referenceStart = clock.serverNow() + 600;
+        PATTERN.forEach((ms) => performer.chirp(referenceStart + ms, CHIRP_HZ));
+        const reference = await measure(mic, performer, referenceStart, -100, 400);
+        if (!reference.ok) {
+          say('Could not hear this device. Turn its volume up, unplug headphones, and try again in a quieter moment.');
+          return;
+        }
+
+        // 2. each player in turn, corrected to land where the reference did
+        for (const id of ids) {
+          const entry = players.get(id);
+          if (!entry || !isReady(entry.info)) continue;
+          const name = entry.info.name;
+          say(`Listening to ${name}…`);
+          const chirp = await requestChirp(id);
+          if (!chirp) {
+            results.push(`${name}: no answer`);
+            continue;
+          }
+          const heard = await measure(mic, performer, chirp.startAt, -300, 900);
+          if (!heard.ok) {
+            results.push(`${name}: not heard`);
+            continue;
+          }
+          const late = heard.lagMs - reference.lagMs;
+          const trim = Math.max(-500, Math.min(500, (players.get(id)?.info.trim ?? 0) + late));
+          room.send({ type: 'trim', playerId: id, trim });
+          results.push(`${name}: ${late === 0 ? 'on time' : `${Math.abs(late)} ms ${late > 0 ? 'late' : 'early'}`} → ${trim} ms`);
+          await sleep(200);
+        }
+        say(results.length ? `Calibrated — ${results.join(' · ')}` : 'Nobody was ready to calibrate.');
+      } catch (err) {
+        console.error(err);
+        say(
+          err?.name === 'NotAllowedError'
+            ? 'Calibration needs microphone access on this device.'
+            : `Calibration failed: ${err?.message ?? err}`,
+        );
+      } finally {
+        mic?.close();
+        calibrating = false;
+        update();
+      }
+    }
+
+    calibrateAll.addEventListener('click', () => calibrate([...players.keys()]));
 
     // ---------- room events ----------
 
@@ -215,7 +304,9 @@ class OrchestraDirector extends HTMLElement {
 
       scoreSelect.value = state.scoreId;
       scoreSelect.disabled = playing;
-      checkButton.disabled = playing || !room.connected || list.length === 0;
+      checkButton.disabled = playing || calibrating || !room.connected || list.length === 0;
+      calibrateAll.disabled = playing || calibrating || !room.connected || ready === 0;
+      for (const entry of players.values()) entry.auto.disabled = playing || calibrating || !isReady(entry.info);
       startButton.disabled = !room.connected || list.length === 0;
       startButton.hidden = playing;
       stopButton.hidden = !playing;

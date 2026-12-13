@@ -556,3 +556,7 @@ td.trim button {
 .hint a {
   color: var(--accent);
 }
+
+[data-calibration]:empty {
+  display: none;
+}
