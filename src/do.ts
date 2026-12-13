@@ -37,6 +37,7 @@ type Attachment = {
   name: string;
   partId: string | null;
   extra: string[];
+  pref?: string | null; // the part this player last held or was given by hand; theirs again once they are ready
   trim: number;
   joinedAt: number;
   status: PlayerStatus | null;
@@ -96,7 +97,7 @@ export class OrchestraDO extends DurableObject<Env> {
          name = excluded.name, part_id = excluded.part_id, trim = excluded.trim, updated_at = excluded.updated_at`,
       a.id,
       a.name,
-      a.partId,
+      a.pref ?? a.partId,
       a.trim ?? 0,
       Date.now(),
     );
@@ -203,14 +204,14 @@ export class OrchestraDO extends DurableObject<Env> {
       // a device that reconnects (or opens a second tab) replaces its previous connection
       for (const old of this.ctx.getWebSockets(`id:${id}`)) old.close(CLOSE_REPLACED, 'Replaced by a newer connection');
 
-      const score = this.score();
-      const partId = score.parts.some((p) => p.id === known?.part_id) ? known!.part_id : this.leastPopulatedPart(score);
+      // no part yet: parts are only dealt to devices that have reported they are ready to play
       attachment = {
         role: 'player',
         id,
         name: known?.name ?? '',
-        partId,
+        partId: null,
         extra: [],
+        pref: known?.part_id ?? null,
         trim: known?.trim ?? 0,
         joinedAt: Date.now(),
         status: null,
@@ -223,12 +224,6 @@ export class OrchestraDO extends DurableObject<Env> {
     // everything we need to know about the connection lives in its tags and attachment.
     this.ctx.acceptWebSocket(server, [attachment.role, `id:${attachment.id}`]);
     server.serializeAttachment(attachment);
-    if (attachment.role === 'player') {
-      // the newcomer may relieve players who were covering several parts
-      this.distribute({ quiet: server });
-      attachment = this.attachment(server);
-    }
-
     this.send(server, {
       type: 'welcome',
       you: this.info(attachment),
@@ -261,39 +256,51 @@ export class OrchestraDO extends DurableObject<Env> {
       .map((ws) => this.info(this.attachment(ws)));
   }
 
-  private leastPopulatedPart(score: Score, except?: WebSocket): string {
-    const counts = new Map(score.parts.map((p) => [p.id, 0]));
-    for (const player of this.roster(except)) {
-      if (player.partId && counts.has(player.partId)) counts.set(player.partId, counts.get(player.partId)! + 1);
-    }
-    return [...counts.entries()].sort((a, b) => a[1] - b[1])[0][0];
+  /** A device can be given parts once it is named, has its sounds, has audio switched on and a synced clock. */
+  private ready(a: Attachment): boolean {
+    const s = a.status;
+    return Boolean(a.name && s && s.audio && s.total > 0 && s.loaded === s.total && s.samples >= 5);
   }
 
   /**
-   * Makes sure every part of the score is played by somebody, whoever is in the room right now.
+   * Makes sure every part of the score is played by somebody who is ready to play right now.
+   * Devices that are still joining (or have dropped out of readiness) hold no parts.
    *
-   * 1. While a part has nobody and another part has several players, the newest of those moves over.
-   * 2. Parts that still have nobody (fewer players than parts) are dealt out as extra parts, one at a time,
+   * 1. A device that just became ready takes the part it held before, or else the least crowded one.
+   * 2. While a part has nobody and another part has several players, the newest of those moves over.
+   * 3. Parts that still have nobody (fewer players than parts) are dealt out as extra parts, one at a time,
    *    to whoever is covering the fewest — so a single player ends up playing the whole score.
    *
-   * `pinned` is a player whose own part was just chosen by hand and must not be moved in step 1.
-   * `except` is a socket that is closing; `quiet` is a socket that gets its assignment another way.
+   * `pinned` is a player whose own part was just chosen by hand and must not be moved in step 2.
+   * `except` is a socket that is closing.
    */
-  private distribute(options: { pinned?: string; except?: WebSocket; quiet?: WebSocket } = {}) {
+  private distribute(options: { pinned?: string; except?: WebSocket } = {}) {
     const score = this.score();
-    const sockets = this.ctx
+    const all = this.ctx
       .getWebSockets('player')
       .filter((ws) => ws !== options.except && ws.readyState === WebSocket.OPEN)
       .map((ws) => ({ ws, a: this.attachment(ws) }))
       .sort((x, y) => (x.a.joinedAt ?? 0) - (y.a.joinedAt ?? 0) || x.a.id.localeCompare(y.a.id));
-    if (sockets.length === 0) return;
+    if (all.length === 0) return;
 
-    const before = sockets.map(({ a }) => `${a.partId}|${(a.extra ?? []).join(',')}`);
+    const key = (a: Attachment) => `${a.partId}|${(a.extra ?? []).join(',')}|${a.pref}`;
+    const before = all.map(({ a }) => key(a));
+    const valid = (partId: string | null | undefined) => score.parts.some((p) => p.id === partId);
+
+    const sockets = all.filter(({ a }) => this.ready(a));
+    for (const { a } of all) {
+      a.extra = [];
+      if (!this.ready(a) || !valid(a.partId)) a.partId = null;
+      if (!valid(a.pref)) a.pref = null;
+    }
+
     const playersOf = (partId: string) => sockets.filter(({ a }) => a.partId === partId);
     const unplayed = () => score.parts.filter((p) => playersOf(p.id).length === 0);
 
     for (const { a } of sockets) {
-      if (!score.parts.some((p) => p.id === a.partId)) a.partId = unplayed()[0]?.id ?? score.parts[0].id;
+      if (a.partId) continue;
+      const fewest = Math.min(...score.parts.map((p) => playersOf(p.id).length));
+      a.partId = a.pref ?? score.parts.find((p) => playersOf(p.id).length === fewest)!.id;
     }
 
     for (let gap = unplayed()[0]; gap; gap = unplayed()[0]) {
@@ -305,17 +312,18 @@ export class OrchestraDO extends DurableObject<Env> {
       crowded[crowded.length - 1].a.partId = gap.id;
     }
 
-    for (const { a } of sockets) a.extra = [];
-    for (const gap of unplayed()) {
-      const fewest = Math.min(...sockets.map(({ a }) => a.extra.length));
-      sockets.find(({ a }) => a.extra.length === fewest)!.a.extra.push(gap.id);
+    if (sockets.length > 0) {
+      for (const gap of unplayed()) {
+        const fewest = Math.min(...sockets.map(({ a }) => a.extra.length));
+        sockets.find(({ a }) => a.extra.length === fewest)!.a.extra.push(gap.id);
+      }
     }
+    for (const { a } of sockets) a.pref = a.partId;
 
-    sockets.forEach(({ ws, a }, i) => {
-      if (before[i] === `${a.partId}|${a.extra.join(',')}`) return;
+    all.forEach(({ ws, a }, i) => {
+      if (before[i] === key(a)) return;
       ws.serializeAttachment(a);
       this.savePlayer(a);
-      if (ws === options.quiet) return;
       this.send(ws, { type: 'you', you: this.info(a) });
       this.toDirectors({ type: 'player', player: this.info(a) });
     });
@@ -388,11 +396,13 @@ export class OrchestraDO extends DurableObject<Env> {
             .slice(0, 40);
           this.updatePlayer(ws, a, true);
           this.toScreens();
+          this.distribute();
           return;
 
         case 'part':
-          if (!score.parts.some((p) => p.id === message.partId)) return;
-          a.partId = message.partId;
+          // only a device that is ready to play holds a part, so only it can swap
+          if (!this.ready(a) || !score.parts.some((p) => p.id === message.partId)) return;
+          a.partId = a.pref = message.partId;
           this.updatePlayer(ws, a, true);
           // whoever shared the part they left may have to cover for them
           this.distribute({ pinned: a.id });
@@ -414,6 +424,8 @@ export class OrchestraDO extends DurableObject<Env> {
           };
           // statuses change every few seconds: keep them in the attachment only, no SQL write
           this.updatePlayer(ws, a, false);
+          // becoming ready earns parts; losing readiness (audio suspended, say) hands them to the others
+          if (this.ready(a) !== Boolean(a.partId)) this.distribute();
           return;
         }
       }
@@ -427,7 +439,9 @@ export class OrchestraDO extends DurableObject<Env> {
         for (const target of this.ctx.getWebSockets(`id:${String(message.playerId)}`)) {
           const t = this.attachment(target);
           if (t.role !== 'player') continue;
-          t.partId = message.partId;
+          // for a device that is still joining this is remembered and applied once it is ready
+          t.pref = message.partId;
+          if (this.ready(t)) t.partId = message.partId;
           this.updatePlayer(target, t, true);
           this.distribute({ pinned: t.id });
           this.send(target, { type: 'you', you: this.info(this.attachment(target)) });
@@ -439,14 +453,13 @@ export class OrchestraDO extends DurableObject<Env> {
         const next = getScore(message.scoreId);
         if (!next || this.playback()) return;
         this.put('score_id', next.id);
-        // parts differ between scores: deal players out evenly across the new parts
-        this.ctx.getWebSockets('player').forEach((target, i) => {
+        // parts differ between scores: forget the old ones and deal the ready players out evenly
+        for (const target of this.ctx.getWebSockets('player')) {
           const t = this.attachment(target);
-          t.partId = next.parts[i % next.parts.length].id;
+          t.partId = t.pref = null;
           t.extra = [];
           target.serializeAttachment(t);
-          this.savePlayer(t);
-        });
+        }
         this.distribute();
         for (const target of this.ctx.getWebSockets('player')) this.send(target, { type: 'you', you: this.info(this.attachment(target)) });
         this.broadcast({ type: 'state', state: this.roomState() });

@@ -107,9 +107,12 @@ class OrchestraDirector extends HTMLElement {
 
       if (entry.scoreId !== state.scoreId) {
         entry.scoreId = state.scoreId;
-        select.replaceChildren(...score().parts.map((p) => new Option(p.name, p.id)));
+        const none = new Option('—', '');
+        none.hidden = true;
+        select.replaceChildren(none, ...score().parts.map((p) => new Option(p.name, p.id)));
       }
-      if (document.activeElement !== select) select.value = info.partId;
+      if (document.activeElement !== select) select.value = info.partId ?? '';
+      select.title = info.partId ? '' : 'Gets a part once ready; choosing one here reserves it';
       const names = (info.extra ?? []).map((id) => score().parts.find((p) => p.id === id)?.name).filter(Boolean);
       extra.textContent = names.length ? ` + ${names.join(', ')}` : '';
 
