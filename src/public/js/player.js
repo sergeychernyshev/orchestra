@@ -1,7 +1,7 @@
 import { Room, roomData } from './room.js';
 import { ClockSync, syncQuality } from './clock.js';
 import { Performer, runCheck, keepAwake } from './audio.js';
-import { renderNow, QUALITY_LABEL } from './ui.js';
+import { renderNow, renderParts, QUALITY_LABEL } from './ui.js';
 import { CHIRP_HZ, PATTERN } from './calibrate.js';
 
 const NAME_KEY = 'orchestra:name';
@@ -45,8 +45,11 @@ class OrchestraPlayer extends HTMLElement {
 
     // ---------- part and sound settings ----------
 
-    const partSelect = $('[data-part]');
-    partSelect.addEventListener('change', () => room.send({ type: 'part', partId: partSelect.value }));
+    const partTiles = $('[data-parts]');
+    partTiles.addEventListener('click', (event) => {
+      const tile = event.target.closest('button[data-part]');
+      if (tile && tile.dataset.state !== 'primary') room.send({ type: 'part', partId: tile.dataset.part });
+    });
 
     $('[data-test]').addEventListener('click', async () => {
       await performer.unlock();
@@ -59,7 +62,6 @@ class OrchestraPlayer extends HTMLElement {
       const s = score();
       $('[data-score-title]').textContent = s.title;
       $('[data-score-composer]').textContent = s.composer;
-      partSelect.replaceChildren(...s.parts.map((p) => new Option(`${p.name} · ${p.instrument}`, p.id)));
       if (performer.score?.id !== s.id) performer.load(s.id);
     };
 
@@ -81,7 +83,7 @@ class OrchestraPlayer extends HTMLElement {
       update();
     });
     room.addEventListener('check', (e) => runCheck(performer, clock, e.detail));
-    // calibration: the director's microphone listens for these to measure this device's real latency
+    // calibration: the conductor's microphone listens for these to measure this device's real latency
     room.addEventListener('chirp', (e) => PATTERN.forEach((ms) => performer.chirp(e.detail.startAt + ms, CHIRP_HZ)));
     room.addEventListener('close', () => update());
     room.addEventListener('replaced', () => {
@@ -93,7 +95,7 @@ class OrchestraPlayer extends HTMLElement {
     clock.addEventListener('update', () => update());
     performer.addEventListener('change', () => update());
 
-    // ---------- keep playback, the checklist and the director's view in step with reality ----------
+    // ---------- keep playback, the checklist and the conductor's view in step with reality ----------
 
     const reconcile = () => {
       const pb = state.playback;
@@ -173,20 +175,18 @@ class OrchestraPlayer extends HTMLElement {
     const renderExtra = () => {
       const names = (you?.extra ?? []).map((id) => score().parts.find((p) => p.id === id)?.name).filter(Boolean);
       const line = $('[data-extra]');
-      // the part picker only means something once the room has given this device a part
-      if (!partSelect.querySelector('option[value=""]')) {
-        const waiting = new Option('assigned when you are ready', '');
-        waiting.hidden = true;
-        partSelect.prepend(waiting);
-      }
-      if (document.activeElement !== partSelect) partSelect.value = you?.partId ?? '';
-      partSelect.disabled = !you?.partId;
-      line.hidden = names.length === 0;
-      line.textContent = names.length ? `Also covering ${names.join(', ')} until more players join.` : '';
+      // the tiles only respond once the room has given this device a part
+      renderParts(partTiles, score(), { primary: you?.partId, extra: you?.extra, enabled: Boolean(you?.partId) });
+      const own = score().parts.find((p) => p.id === you?.partId);
+      line.textContent = !own
+        ? 'You will be given a part as soon as everything below is ready.'
+        : names.length
+          ? `You play ${own.name}, and also cover ${names.join(', ')} until more players join.`
+          : `You play ${own.name}. Tap another instrument to switch.`;
     };
 
     function update() {
-      // latency compensation is set by the director, who can hear which device is off
+      // latency compensation is set by the conductor, who can hear which device is off
       performer.trim = you?.trim ?? 0;
       reconcile();
       renderExtra();
@@ -201,7 +201,7 @@ class OrchestraPlayer extends HTMLElement {
         score: score(),
         clock,
         idleTitle: replaced ? 'Paused' : allSet ? 'Ready' : 'Getting ready…',
-        idleDetail: replaced ? 'This room is open in another tab.' : allSet ? 'Waiting for the director to start.' : '',
+        idleDetail: replaced ? 'This room is open in another tab.' : allSet ? 'Waiting for the conductor to start.' : '',
       });
       requestAnimationFrame(frame);
     };

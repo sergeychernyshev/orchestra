@@ -84,7 +84,7 @@ export class Performer extends EventTarget {
 
   // ---------- resources ----------
 
-  /** Fetches and decodes everything the score needs. Safe to call again when the director changes score. */
+  /** Fetches and decodes everything the score needs. Safe to call again when the conductor changes score. */
   async load(scoreId) {
     const loadId = ++this.#loadId;
     this.stop();
@@ -121,7 +121,7 @@ export class Performer extends EventTarget {
         if (beats !== score.bars * score.beatsPerBar)
           console.warn(`Part ${part.id} is ${beats} beats long, expected ${score.bars * score.beatsPerBar}`);
         parts.set(part.id, { instrument, events });
-        // every instrument is fetched, not just our own: the director may reassign parts at any moment
+        // every instrument is fetched, not just our own: the conductor may reassign parts at any moment
         for (const sample of instrument.samples) urls.add(sample.url);
       }
       this.total += urls.size;
@@ -296,7 +296,7 @@ export class Performer extends EventTarget {
     return serverMs - this.#clock.serverNow() - this.trim;
   }
 
-  /** Calibration: a short, sharp burst at an exact server time, for the director's microphone to find. */
+  /** Calibration: a short, sharp burst at an exact server time, for the conductor's microphone to find. */
   chirp(serverMs, frequency) {
     if (!this.audioReady) return;
     const ctx = this.#ctx;
@@ -355,7 +355,7 @@ function ignoreSilentSwitch() {
   silentLoop.play().catch(() => {});
 }
 
-/** Runs the director's sound check on this device: clicks through the speaker, flashes on the screen. */
+/** Runs the conductor's sound check on this device: clicks through the speaker, flashes on the screen. */
 export function runCheck(performer, clock, { startAt, count, intervalMs }) {
   for (let i = 0; i < count; i++) {
     const at = startAt + i * intervalMs;

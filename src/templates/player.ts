@@ -1,11 +1,13 @@
 import { RoomState } from '../do';
 import { Score, SCORE_META } from '../scores';
 import { esc, layout } from './layout';
+import { icon } from './icons';
 
 export function renderPlayer(roomId: string, state: RoomState, score: Score): string {
   return layout({
     title: `Orchestra ${roomId}`,
     module: '/js/player.js',
+    icons: true,
     data: { roomId, state, scores: SCORE_META },
     body: `
     <orchestra-player>
@@ -25,13 +27,15 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
         </form>
 
         <section data-stage hidden>
-          <p class="part-line">
-            <label for="part">You play</label>
-            <select id="part" data-part>
-              ${score.parts.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} · ${esc(p.instrument)}</option>`).join('')}
-            </select>
-          </p>
-          <p class="hint" data-extra hidden></p>
+          <div class="parts" data-parts data-score="${esc(score.id)}" role="group" aria-label="Your part">
+            ${score.parts
+              .map(
+                (p) =>
+                  `<button type="button" class="part" data-part="${esc(p.id)}" data-state="other" aria-pressed="false" disabled>${icon(p.instrument)}<span>${esc(p.name)}</span><small>${esc(p.instrument)}</small></button>`,
+              )
+              .join('')}
+          </div>
+          <p class="hint" data-extra>You will be given a part as soon as everything below is ready.</p>
 
           <div class="now" data-now aria-live="polite">
             <strong data-now-title>Getting ready…</strong>

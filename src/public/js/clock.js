@@ -77,7 +77,7 @@ export class ClockSync extends EventTarget {
   }
 }
 
-/** Shared verdict used on the player's own screen and in the director's table. */
+/** Shared verdict used on the player's own screen and in the conductor's table. */
 export function syncQuality({ samples, rtt, jitter }) {
   if (!(samples >= 5) || !Number.isFinite(jitter)) return 'syncing';
   if (jitter <= 8 && rtt <= 250) return 'good';

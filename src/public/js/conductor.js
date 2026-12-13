@@ -1,13 +1,13 @@
 import { Room, roomData } from './room.js';
 import { ClockSync, syncQuality } from './clock.js';
 import { Performer, runCheck } from './audio.js';
-import { renderNow, formatOffset, QUALITY_LABEL } from './ui.js';
+import { renderNow, renderParts, formatOffset, QUALITY_LABEL } from './ui.js';
 import { CHIRP_HZ, PATTERN, openMic, measure } from './calibrate.js';
 
 const isReady = (p) =>
   Boolean(p.name && p.status && p.status.audio && p.status.samples >= 5 && p.status.total > 0 && p.status.loaded === p.status.total);
 
-class OrchestraDirector extends HTMLElement {
+class OrchestraConductor extends HTMLElement {
   connectedCallback() {
     const data = roomData();
     const $ = (selector) => this.querySelector(selector);
@@ -86,13 +86,16 @@ class OrchestraDirector extends HTMLElement {
       auto.title = 'Measure this device with the microphone and set its compensation';
       auto.addEventListener('click', () => calibrate([info.id]));
       cells.trim.append(trim, ' ms ', test, auto);
-      const select = document.createElement('select');
-      select.setAttribute('aria-label', 'Part');
-      select.addEventListener('change', () => room.send({ type: 'assign', playerId: info.id, partId: select.value }));
-      const extra = document.createElement('small');
-      extra.className = 'extra';
-      cells.part.append(select, extra);
-      return { row, cells, select, extra, trim, test, auto, scoreId: null };
+      const tiles = document.createElement('div');
+      tiles.className = 'parts compact';
+      tiles.setAttribute('role', 'group');
+      tiles.setAttribute('aria-label', 'Part');
+      tiles.addEventListener('click', (event) => {
+        const tile = event.target.closest('button[data-part]');
+        if (tile && tile.dataset.state !== 'primary') room.send({ type: 'assign', playerId: info.id, partId: tile.dataset.part });
+      });
+      cells.part.append(tiles);
+      return { row, cells, tiles, trim, test, auto };
     };
 
     const badge = (td, status, text) => {
@@ -105,23 +108,15 @@ class OrchestraDirector extends HTMLElement {
     };
 
     const renderRow = (entry) => {
-      const { info, cells, select, extra, trim, test } = entry;
+      const { info, cells, tiles, trim, test } = entry;
       if (document.activeElement !== trim) trim.value = info.trim ?? 0;
       test.disabled = Boolean(state.playback);
       entry.auto.disabled = Boolean(state.playback) || calibrating || !isReady(info);
       const s = info.status;
       cells.name.textContent = info.name || '(joining…)';
 
-      if (entry.scoreId !== state.scoreId) {
-        entry.scoreId = state.scoreId;
-        const none = new Option('—', '');
-        none.hidden = true;
-        select.replaceChildren(none, ...score().parts.map((p) => new Option(p.name, p.id)));
-      }
-      if (document.activeElement !== select) select.value = info.partId ?? '';
-      select.title = info.partId ? '' : 'Gets a part once ready; choosing one here reserves it';
-      const names = (info.extra ?? []).map((id) => score().parts.find((p) => p.id === id)?.name).filter(Boolean);
-      extra.textContent = names.length ? ` + ${names.join(', ')}` : '';
+      // a player who is still joining holds no part yet; picking one here reserves it for them
+      renderParts(tiles, score(), { primary: info.partId, extra: info.extra });
 
       badge(cells.ready, isReady(info) ? 'good' : 'syncing', isReady(info) ? 'ready' : 'not yet');
       if (!s) {
@@ -346,4 +341,4 @@ class OrchestraDirector extends HTMLElement {
   }
 }
 
-customElements.define('orchestra-director', OrchestraDirector);
+customElements.define('orchestra-conductor', OrchestraConductor);

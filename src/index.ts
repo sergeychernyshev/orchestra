@@ -2,7 +2,7 @@ import { OrchestraDO } from './do';
 import { getScore } from './scores';
 import { renderLanding } from './templates/landing';
 import { renderPlayer } from './templates/player';
-import { renderDirector } from './templates/director';
+import { renderConductor } from './templates/conductor';
 import { renderScreen } from './templates/screen';
 
 export { OrchestraDO } from './do';
@@ -46,14 +46,14 @@ export default {
       return html(renderLanding());
     }
 
-    // Create a room: the creator becomes its director through a secret link
+    // Create a room: the creator becomes its conductor through a secret link
     if (parts[0] === 'rooms' && parts.length === 1) {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       const token = crypto.randomUUID();
       for (let attempt = 0; attempt < 5; attempt++) {
         const roomId = randomRoomId();
         if (await room(env, roomId).create(token)) {
-          return Response.redirect(`${url.origin}/${roomId}/direct/${token}`, 303);
+          return Response.redirect(`${url.origin}/${roomId}/conduct/${token}`, 303);
         }
       }
       return new Response('Could not allocate a room, please try again', { status: 503 });
@@ -76,7 +76,7 @@ export default {
       return room(env, roomId).fetch(request);
     }
 
-    // Room pages: /ABC-123 for players, /ABC-123/screen for the projector, /ABC-123/direct/TOKEN for the director
+    // Room pages: /ABC-123 for players, /ABC-123/screen for the projector, /ABC-123/conduct/TOKEN for the conductor
     const roomId = normalizeRoomId(parts[0]);
     if (roomId && parts[0].length <= 7) {
       if (parts[0] !== roomId) {
@@ -84,7 +84,7 @@ export default {
       }
       const stub = room(env, roomId);
       if (!(await stub.exists())) {
-        return html(renderLanding(`There is no room ${roomId}. Check the code with your director.`), 404);
+        return html(renderLanding(`There is no room ${roomId}. Check the code with your conductor.`), 404);
       }
 
       if (parts.length === 1) {
@@ -92,16 +92,21 @@ export default {
         return html(renderPlayer(roomId, state, getScore(state.scoreId)!));
       }
 
-      // Big-screen view to project behind the director: QR code and head count, nothing secret
+      // Big-screen view to project behind the conductor: QR code and head count, nothing secret
       if (parts.length === 2 && parts[1] === 'screen') {
         const [state, count] = await Promise.all([stub.getState(), stub.getPlayerCount()]);
         return html(renderScreen(roomId, `${url.origin}/${roomId}`, state, count));
       }
 
+      // links handed out before the conductor was called a conductor
       if (parts.length === 3 && parts[1] === 'direct') {
-        if (!(await stub.checkToken(parts[2]))) return new Response('Invalid director link', { status: 403 });
+        return Response.redirect(`${url.origin}/${roomId}/conduct/${parts[2]}`, 302);
+      }
+
+      if (parts.length === 3 && parts[1] === 'conduct') {
+        if (!(await stub.checkToken(parts[2]))) return new Response('Invalid conductor link', { status: 403 });
         const state = await stub.getState();
-        return html(renderDirector(roomId, parts[2], `${url.origin}/${roomId}`, state));
+        return html(renderConductor(roomId, parts[2], `${url.origin}/${roomId}`, state));
       }
     }
 
