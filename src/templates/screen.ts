@@ -40,6 +40,7 @@ export function renderScreen(roomId: string, joinUrl: string, state: RoomState, 
         <progress data-progress value="0" max="1" hidden></progress>
       </div>
       ${credits(state, 'credit')}
+      <button type="button" class="screen-full" data-fullscreen hidden>Full screen</button>
     </orchestra-screen>
     ${curtain(false)}`,
   });

@@ -49,6 +49,19 @@ class OrchestraScreen extends HTMLElement {
       }
     });
 
+    // the button appears only where the browser can do it (an iPhone cannot)
+    const full = this.querySelector('[data-fullscreen]');
+    if (document.fullscreenEnabled) {
+      full.hidden = false;
+      full.addEventListener('click', () => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen().catch(() => {});
+      });
+      document.addEventListener('fullscreenchange', () => {
+        full.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+      });
+    }
+
     const pieceTitle = this.querySelector('[data-piece-title]');
     const pieceComposer = this.querySelector('[data-piece-composer]');
 

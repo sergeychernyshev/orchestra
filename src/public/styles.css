@@ -879,6 +879,20 @@ orchestra-screen .credit {
   margin: 0;
 }
 
+.screen-full {
+  position: fixed;
+  right: 1.5vw;
+  bottom: 1.5vh;
+  min-height: 0;
+  padding: 0.4rem 0.8rem;
+  font-size: max(0.8rem, min(1.2vw, 2.4vh));
+}
+
+/* once the page fills the screen the button fades out of the picture until someone reaches for it */
+:fullscreen .screen-full:not(:hover, :focus-visible) {
+  opacity: 0.15;
+}
+
 /* the test-note button sits directly under the "ready" box on a player's phone */
 .test {
   margin: 0;
