@@ -1,6 +1,6 @@
 {
   "name": "orchestra",
-  "description": "Multi-user orchestra: a director conducts, every phone is an instrument",
+  "description": "Multi-user orchestra: one conductor, every phone is an instrument",
   "version": "0.0.0",
   "private": true,
   "type": "module",

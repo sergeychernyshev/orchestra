@@ -7,7 +7,7 @@ export type Playback = { scoreId: string; bpm: number; startAt: number; endAt: n
 /** Room state shared with every connected client and used for server-side rendering. */
 export type RoomState = { scoreId: string; playback: Playback | null };
 
-/** What every player's device reports about itself so the director can judge readiness. */
+/** What every player's device reports about itself so the conductor can judge readiness. */
 export type PlayerStatus = {
   offset: number; // server clock - device clock, ms
   rtt: number; // best round trip, ms
@@ -26,11 +26,11 @@ export type PlayerInfo = {
   name: string;
   partId: string | null;
   extra: string[];
-  trim: number; // latency compensation set by the director, ms; positive plays earlier
+  trim: number; // latency compensation set by the conductor, ms; positive plays earlier
   status: PlayerStatus | null;
 };
 
-type Role = 'director' | 'player' | 'screen';
+type Role = 'conductor' | 'player' | 'screen';
 type Attachment = {
   role: Role;
   id: string;
@@ -134,7 +134,7 @@ export class OrchestraDO extends DurableObject<Env> {
     return this.joinedCount();
   }
 
-  /** Creates the room, making the bearer of this token its director. Fails if the room is taken. */
+  /** Creates the room, making the bearer of this token its conductor. Fails if the room is taken. */
   async create(token: string): Promise<boolean> {
     if (!token || this.get('token_hash') !== null) return false;
     this.put('token_hash', await this.hashToken(token));
@@ -173,7 +173,7 @@ export class OrchestraDO extends DurableObject<Env> {
 
     let attachment: Attachment;
     if (url.searchParams.get('role') === 'screen') {
-      // the big screen behind the director: read-only, shows nothing that is not public
+      // the big screen behind the conductor: read-only, shows nothing that is not public
       attachment = {
         role: 'screen',
         id: `screen:${crypto.randomUUID()}`,
@@ -187,9 +187,9 @@ export class OrchestraDO extends DurableObject<Env> {
     } else if (token) {
       if (!(await this.checkToken(token))) return new Response('Invalid token', { status: 403 });
       attachment = {
-        role: 'director',
-        id: 'director',
-        name: 'Director',
+        role: 'conductor',
+        id: 'conductor',
+        name: 'Conductor',
         partId: null,
         extra: [],
         trim: 0,
@@ -228,11 +228,11 @@ export class OrchestraDO extends DurableObject<Env> {
       type: 'welcome',
       you: this.info(attachment),
       state: this.roomState(),
-      ...(attachment.role === 'director' ? { players: this.roster() } : {}),
+      ...(attachment.role === 'conductor' ? { players: this.roster() } : {}),
       ...(attachment.role === 'screen' ? { count: this.joinedCount() } : {}),
     });
     if (attachment.role === 'player') {
-      this.toDirectors({ type: 'player', player: this.info(attachment) });
+      this.toConductors({ type: 'player', player: this.info(attachment) });
       this.toScreens();
     }
 
@@ -325,7 +325,7 @@ export class OrchestraDO extends DurableObject<Env> {
       ws.serializeAttachment(a);
       this.savePlayer(a);
       this.send(ws, { type: 'you', you: this.info(a) });
-      this.toDirectors({ type: 'player', player: this.info(a) });
+      this.toConductors({ type: 'player', player: this.info(a) });
     });
   }
 
@@ -355,14 +355,14 @@ export class OrchestraDO extends DurableObject<Env> {
     this.broadcast({ type: 'count', count: this.joinedCount(except) }, 'screen');
   }
 
-  private toDirectors(message: object) {
-    this.broadcast(message, 'director');
+  private toConductors(message: object) {
+    this.broadcast(message, 'conductor');
   }
 
   private updatePlayer(ws: WebSocket, a: Attachment, persist: boolean) {
     ws.serializeAttachment(a);
     if (persist) this.savePlayer(a);
-    this.toDirectors({ type: 'player', player: this.info(a) });
+    this.toConductors({ type: 'player', player: this.info(a) });
   }
 
   // ---------- WebSocket events ----------
@@ -432,7 +432,7 @@ export class OrchestraDO extends DurableObject<Env> {
       return;
     }
 
-    // director-only commands
+    // conductor-only commands
     switch (message.type) {
       case 'assign': {
         if (!score.parts.some((p) => p.id === message.partId)) return;
@@ -463,7 +463,7 @@ export class OrchestraDO extends DurableObject<Env> {
         this.distribute();
         for (const target of this.ctx.getWebSockets('player')) this.send(target, { type: 'you', you: this.info(this.attachment(target)) });
         this.broadcast({ type: 'state', state: this.roomState() });
-        this.toDirectors({ type: 'roster', players: this.roster() });
+        this.toConductors({ type: 'roster', players: this.roster() });
         return;
       }
 
@@ -485,7 +485,7 @@ export class OrchestraDO extends DurableObject<Env> {
         return;
 
       case 'trim': {
-        // latency compensation is the director's call: they are the one who can hear which device is off
+        // latency compensation is the conductor's call: they are the one who can hear which device is off
         for (const target of this.ctx.getWebSockets(`id:${String(message.playerId)}`)) {
           const t = this.attachment(target);
           if (t.role !== 'player') continue;
@@ -497,8 +497,8 @@ export class OrchestraDO extends DurableObject<Env> {
       }
 
       case 'chirp': {
-        // automatic calibration: one player plays a chirp pattern at a known time while the director's
-        // microphone listens. The director is told the same schedule so it knows when to listen.
+        // automatic calibration: one player plays a chirp pattern at a known time while the conductor's
+        // microphone listens. The conductor is told the same schedule so it knows when to listen.
         if (this.playback()) return;
         const chirp = { type: 'chirp', playerId: String(message.playerId), startAt: Date.now() + 1200 };
         for (const target of this.ctx.getWebSockets(`id:${chirp.playerId}`)) this.send(target, chirp);
@@ -516,9 +516,9 @@ export class OrchestraDO extends DurableObject<Env> {
           this.broadcast(check);
           return;
         }
-        // solo check: one player against the director's own device, to judge and correct that player's latency
+        // solo check: one player against the conductor's own device, to judge and correct that player's latency
         for (const target of this.ctx.getWebSockets(`id:${String(message.playerId)}`)) this.send(target, check);
-        this.toDirectors(check);
+        this.toConductors(check);
         return;
       }
     }
@@ -546,7 +546,7 @@ export class OrchestraDO extends DurableObject<Env> {
     // a replaced connection has a live successor with the same id: the player did not leave
     const successor = this.ctx.getWebSockets(`id:${a.id}`).some((other) => other !== ws && other.readyState === WebSocket.OPEN);
     if (successor) return;
-    this.toDirectors({ type: 'left', id: a.id });
+    this.toConductors({ type: 'left', id: a.id });
     this.toScreens(ws);
     // the remaining players take over whatever this one was playing
     this.distribute({ except: ws });

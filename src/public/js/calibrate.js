@@ -1,8 +1,8 @@
-// Automatic latency calibration: the director's device listens, through its microphone, to chirps that a
+// Automatic latency calibration: the conductor's device listens, through its microphone, to chirps that a
 // player's device plays at known instants, and works out how late (or early) that device really sounds.
 //
 // Every measurement goes through the same microphone and the same clock mapping, so their unknown delays are
-// identical for every device. The director's own speaker is measured first as the reference, and each player is
+// identical for every device. The conductor's own speaker is measured first as the reference, and each player is
 // corrected to land where the reference does. Distance counts too: sound takes about 3 ms per metre.
 
 export const CHIRP_HZ = 3000;

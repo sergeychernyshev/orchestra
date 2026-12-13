@@ -1,34 +1,36 @@
 # Orchestra
 
-One director, a room full of phones, every phone an instrument — all playing the same score in time.
+One conductor, a room full of phones, every phone an instrument — all playing the same score in time.
 
 Built on Cloudflare Workers: each room is a SQLite-backed Durable Object, and hibernatable WebSockets are the
-coordination layer between the director and the players. Pages are server-rendered and enhanced with two small
-custom elements (`<orchestra-player>`, `<orchestra-director>`); there is no framework and no build step for the client.
+coordination layer between the conductor and the players. Pages are server-rendered and enhanced with two small
+custom elements (`<orchestra-player>`, `<orchestra-conductor>`); there is no framework and no build step for the client.
 
 ## How it works
 
-1. **Create a room** on the landing page. You are redirected to `/ABC-123/direct/<token>` — that address is the
-   director's key (only a hash of the token is stored), so bookmark it.
-2. **Players join** at `/ABC-123` (QR code on the director page), type a name and tap _Join_. The tap also unlocks
+1. **Create a room** on the landing page. You are redirected to `/ABC-123/conduct/<token>` — that address is the
+   conductor's key (only a hash of the token is stored), so bookmark it.
+2. **Players join** at `/ABC-123` (QR code on the conductor page), type a name and tap _Join_. The tap also unlocks
    audio, which browsers require. A device is given a part only once it is fully ready (named, sounds downloaded,
    audio on, clock synced), so nobody who is still joining holds a part. Every part is always played by somebody: with fewer players than parts the
    missing parts are shared out as extra parts (a lone player plays the whole score), and the room re-deals
-   whenever someone joins, leaves or is moved — also mid-piece. Players and the director can still pick a part;
+   whenever someone joins, leaves or is moved — also mid-piece. Players and the conductor can still pick a part;
    if that empties another part, a player who was doubling moves over.
+   Parts are shown as instrument icons: the part you play is highlighted, parts you also cover are outlined, and
+   the rest are dimmed — tap one to switch.
 3. **Every device prepares itself up front**: it downloads the score and all instrument samples, decodes them into
    memory, and synchronises its clock with the room.
-4. **The director's table** shows, per player: readiness, download progress, audio state, sync quality, clock offset,
+4. **The conductor's table** shows, per player: readiness, download progress, audio state, sync quality, clock offset,
    network round trip, jitter, and output latency plus manual compensation.
 5. **Sound check** makes all devices click and flash eight times at the same instants, so you can hear and see whether
-   they agree. **Calibrate** corrects a device that is off: it plays a pattern of chirps, the director's device listens
+   they agree. **Calibrate** corrects a device that is off: it plays a pattern of chirps, the conductor's device listens
    through its microphone and sets that device's _Compensation_. _Calibrate all_ does every ready player in turn. The
-   value can also be typed in by hand, and _Test_ runs the check with only that device and the director's. Players
+   value can also be typed in by hand, and _Test_ runs the check with only that device and the conductor's. Players
    cannot change it; it is remembered for that device in the room.
 6. **Start** schedules the piece a few seconds in the future in server time. Every device converts that to its own
    audio clock and plays its part. Late joiners and reconnecting devices drop in mid-piece at the right place.
 
-The director page links to a **big-screen view** (`/ABC-123/screen`) to project behind you: the join QR code and
+The conductor page links to a **big-screen view** (`/ABC-123/screen`) to project behind you: the join QR code and
 address, the number of players who have joined, and the countdown and bar position during the piece. It is public and
 read-only.
 
@@ -45,9 +47,9 @@ clock onto the audio timeline (including the device's reported output latency), 
 notes to the audio thread about a second in advance.
 
 What a device cannot know by itself is latency it does not report (Bluetooth, some Android phones). Calibration
-measures it from outside (`src/public/js/calibrate.js`): the director's device first records its own chirps as a
+measures it from outside (`src/public/js/calibrate.js`): the conductor's device first records its own chirps as a
 reference, then each player's, and corrects the player by the difference — so the microphone's own delay cancels out
-and everyone is aligned to the director's speaker as heard from where the director stands (sound travels about 3 ms
+and everyone is aligned to the conductor's speaker as heard from where the conductor stands (sound travels about 3 ms
 per metre). The chirps are found by tracking the loudness of their 3 kHz tone and sliding the expected, unevenly
 spaced pattern over the recording; a device that is not clearly heard is left unchanged.
 
@@ -55,14 +57,14 @@ spaced pattern over the recording; a device that is not clearly heard is left un
 
 `src/do.ts` — one `OrchestraDO` per room.
 
-- **SQLite** holds what must survive: the director token hash, the selected score, the scheduled performance, and
+- **SQLite** holds what must survive: the conductor token hash, the selected score, the scheduled performance, and
   each player's name and part (so a reload or reconnect keeps them).
 - **WebSocket attachments and tags** hold per-connection state (role, id, latest status), so nothing is lost when
   the object hibernates.
 - **An alarm** returns the room to idle when the piece ends.
 
 Messages are JSON with a `type`: `sync`, `hello`, `part`, `status` from players; `assign`, `trim`, `chirp`, `score`, `check`, `start`,
-`stop` from the director; `welcome`, `state`, `you`, `roster`, `player`, `left`, `check` from the room.
+`stop` from the conductor; `welcome`, `state`, `you`, `roster`, `player`, `left`, `check` from the room.
 
 ## Scores and sounds
 

@@ -1,4 +1,5 @@
 import qrcode from 'qrcode-generator';
+import { iconSprite } from './icons';
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
@@ -11,7 +12,14 @@ export function json(value: unknown): string {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
-export function layout(options: { title: string; body: string; module?: string; data?: unknown; bodyClass?: string }): string {
+export function layout(options: {
+  title: string;
+  body: string;
+  module?: string;
+  data?: unknown;
+  bodyClass?: string;
+  icons?: boolean;
+}): string {
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -25,6 +33,7 @@ export function layout(options: { title: string; body: string; module?: string; 
     ${options.module ? `<script type="module" src="${esc(options.module)}"></script>` : ''}
   </head>
   <body class="${esc(options.bodyClass ?? '')}">
+    ${options.icons ? iconSprite() : ''}
     ${options.body}
   </body>
 </html>`;

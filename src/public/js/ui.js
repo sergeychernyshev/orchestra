@@ -1,4 +1,4 @@
-// Small rendering helpers shared by the player and director pages.
+// Small rendering helpers shared by the player and conductor pages.
 
 /** Updates the big "what is happening now" block and the progress bar from the shared clock. */
 export function renderNow(root, { playback, score, clock, idleTitle, idleDetail = '' }) {
@@ -51,3 +51,46 @@ export function formatOffset(ms) {
 }
 
 export const QUALITY_LABEL = { syncing: 'syncing…', good: 'good', ok: 'fair', poor: 'poor' };
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+/**
+ * Draws a score's parts as instrument tiles and marks each one for a given player:
+ * "primary" is the part they play, "extra" a part they also cover for now, "other" one they could switch to.
+ * The tiles are rebuilt only when the score changes, so focus survives the frequent status updates.
+ */
+export function renderParts(container, score, { primary = null, extra = [], enabled = true } = {}) {
+  if (container.dataset.score !== score.id) {
+    container.dataset.score = score.id;
+    container.replaceChildren(
+      ...score.parts.map((part) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'part';
+        button.dataset.part = part.id;
+        const icon = document.createElementNS(SVG, 'svg');
+        icon.setAttribute('class', 'icon');
+        icon.setAttribute('aria-hidden', 'true');
+        const use = document.createElementNS(SVG, 'use');
+        use.setAttribute('href', `#i-${part.instrument}`);
+        icon.append(use);
+        const name = document.createElement('span');
+        name.textContent = part.name;
+        const instrument = document.createElement('small');
+        instrument.textContent = part.instrument;
+        button.append(icon, name, instrument);
+        return button;
+      }),
+    );
+  }
+
+  for (const button of container.children) {
+    const part = score.parts.find((p) => p.id === button.dataset.part);
+    const state = part.id === primary ? 'primary' : extra.includes(part.id) ? 'extra' : 'other';
+    const note = { primary: 'playing', extra: 'also covering', other: 'tap to switch' }[state];
+    button.dataset.state = state;
+    button.disabled = !enabled;
+    button.setAttribute('aria-pressed', String(state === 'primary'));
+    button.title = `${part.name} · ${part.instrument} (${note})`;
+  }
+}

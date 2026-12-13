@@ -2,16 +2,17 @@ import { RoomState } from '../do';
 import { SCORES, SCORE_META } from '../scores';
 import { esc, joinQr, layout } from './layout';
 
-export function renderDirector(roomId: string, token: string, joinUrl: string, state: RoomState): string {
+export function renderConductor(roomId: string, token: string, joinUrl: string, state: RoomState): string {
   const qrSvg = joinQr(joinUrl);
 
   return layout({
-    title: `Directing ${roomId}`,
-    module: '/js/director.js',
-    bodyClass: 'director',
+    title: `Conducting ${roomId}`,
+    module: '/js/conductor.js',
+    icons: true,
+    bodyClass: 'conductor',
     data: { roomId, token, state, scores: SCORE_META },
     body: `
-    <orchestra-director>
+    <orchestra-conductor>
       <header>
         <a href="/" class="brand">Orchestra</a>
         <span class="room-code">${esc(roomId)}</span>
@@ -24,7 +25,7 @@ export function renderDirector(roomId: string, token: string, joinUrl: string, s
           <div>
             <h2>Players join at</h2>
             <p class="join-url"><a href="${esc(joinUrl)}">${esc(joinUrl.replace(/^https?:\/\//, ''))}</a></p>
-            <p class="hint">Bookmark this page: its address is your director's key to room ${esc(roomId)}.</p>
+            <p class="hint">Bookmark this page: its address is your conductor's key to room ${esc(roomId)}.</p>
             <p class="hint"><a href="/${esc(roomId)}/screen" target="_blank" rel="noopener">Open the big-screen view</a> to project the QR code and player count behind you.</p>
           </div>
         </section>
@@ -105,6 +106,6 @@ export function renderDirector(roomId: string, token: string, joinUrl: string, s
           </p>
         </section>
       </main>
-    </orchestra-director>`,
+    </orchestra-conductor>`,
   });
 }

@@ -7,7 +7,7 @@ export function renderLanding(error?: string): string {
     body: `
     <main>
       <h1>Orchestra</h1>
-      <p class="lede">One director, a room full of phones, every phone an instrument — all playing in time.</p>
+      <p class="lede">One conductor, a room full of phones, every phone an instrument — all playing in time.</p>
       ${error ? `<p class="error" role="alert">${esc(error)}</p>` : ''}
 
       <section class="card">
@@ -21,7 +21,7 @@ export function renderLanding(error?: string): string {
       </section>
 
       <section class="card">
-        <h2>Direct</h2>
+        <h2>Conduct</h2>
         <p>Open a room, share its code, check everyone's sync, then start the piece from your device.</p>
         <form action="/rooms" method="post">
           <button class="primary">Create a room</button>
