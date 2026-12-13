@@ -1,5 +1,6 @@
 import { RoomState } from '../do';
 import { SCORES, SCORE_META } from '../scores';
+import { SETS, SET_META } from '../sets';
 import { esc, joinQr, layout } from './layout';
 
 export function renderConductor(roomId: string, token: string, joinUrl: string, state: RoomState): string {
@@ -10,7 +11,7 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
     module: state.closed ? undefined : '/js/conductor.js',
     icons: true,
     bodyClass: 'conductor',
-    data: { roomId, token, state, scores: SCORE_META },
+    data: { roomId, token, state, scores: SCORE_META, sets: SET_META },
     body: `
     <orchestra-conductor${state.closed ? ' class="closed"' : ''}>
       <header>
@@ -43,6 +44,12 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
             </select>
           </div>
           <div class="field">
+            <label for="set">Instruments</label>
+            <select id="set" data-set>
+              ${SETS.map((s) => `<option value="${esc(s.id)}"${s.id === state.setId ? ' selected' : ''}>${esc(s.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
             <label for="lead">Count-in</label>
             <select id="lead" data-lead>
               <option value="3000">3 seconds</option>
@@ -63,6 +70,7 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
             <button type="button" data-start class="primary" disabled>Start</button>
             <button type="button" data-stop class="danger" hidden>Stop</button>
           </div>
+          <p class="hint" data-set-credit hidden></p>
           <p class="hint" data-own>
             This device: <span data-own-status>syncing…</span>
             <span data-unlock-hint><button type="button" data-unlock class="link">Enable audio here</button> to hear the sound check.</span>

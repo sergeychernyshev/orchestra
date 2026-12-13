@@ -33,12 +33,26 @@
       }
     ]
   },
+  // Instrument sample files live here rather than in the repository; see src/sets.ts.
+  "r2_buckets": [
+    {
+      "binding": "SAMPLES",
+      "bucket_name": "orchestra-samples"
+    }
+  ],
   "observability": {
     "enabled": true
   },
   // Used by `wrangler preview` (pull request builds). Binding the Durable Object here, without a
   // script_name, gives every preview its own isolated namespace; migrations stay at the top level.
   "previews": {
+    // previews read (and fill) the same sample bucket as production: the files are the same for everyone
+    "r2_buckets": [
+      {
+        "binding": "SAMPLES",
+        "bucket_name": "orchestra-samples"
+      }
+    ],
     "durable_objects": {
       "bindings": [
         {

@@ -1,5 +1,6 @@
 import { OrchestraDO } from './do';
 import { getScore } from './scores';
+import { serveSet } from './sets';
 import { renderLanding } from './templates/landing';
 import { renderPlayer } from './templates/player';
 import { renderConductor } from './templates/conductor';
@@ -38,7 +39,7 @@ function room(env: Env, roomId: string): DurableObjectStub<OrchestraDO> {
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     const parts = url.pathname.split('/').filter(Boolean);
 
@@ -58,6 +59,11 @@ export default {
         }
       }
       return new Response('Could not allocate a room, please try again', { status: 503 });
+    }
+
+    // Instrument sets: sample lists, and the samples themselves out of R2
+    if (parts[0] === 'sets') {
+      return serveSet(request, env, ctx, parts);
     }
 
     // Join form (works without JavaScript)

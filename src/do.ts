@@ -1,11 +1,12 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_SCORE_ID, getScore, Score, scoreDurationMs } from './scores';
+import { DEFAULT_SET_ID, getSet } from './sets';
 
 /** Scheduled performance: everything is expressed in server time (ms since epoch). */
 export type Playback = { scoreId: string; bpm: number; startAt: number; endAt: number };
 
 /** Room state shared with every connected client and used for server-side rendering. */
-export type RoomState = { scoreId: string; playback: Playback | null; closed: boolean };
+export type RoomState = { scoreId: string; setId: string; playback: Playback | null; closed: boolean };
 
 /** What every player's device reports about itself so the conductor can judge readiness. */
 export type PlayerStatus = {
@@ -110,6 +111,11 @@ export class OrchestraDO extends DurableObject<Env> {
     return getScore(this.get('score_id')) ?? getScore(DEFAULT_SCORE_ID)!;
   }
 
+  /** Which set of instrument samples every device plays with. */
+  private setId(): string {
+    return getSet(this.get('set_id'))?.id ?? DEFAULT_SET_ID;
+  }
+
   private playback(): Playback | null {
     const raw = this.get('playback');
     if (!raw) return null;
@@ -123,7 +129,7 @@ export class OrchestraDO extends DurableObject<Env> {
   }
 
   private roomState(): RoomState {
-    return { scoreId: this.score().id, playback: this.playback(), closed: this.closed() };
+    return { scoreId: this.score().id, setId: this.setId(), playback: this.playback(), closed: this.closed() };
   }
 
   // ---------- RPC used by the worker for routing and server-side rendering ----------
@@ -459,6 +465,16 @@ export class OrchestraDO extends DurableObject<Env> {
           this.distribute({ pinned: t.id });
           this.send(target, { type: 'you', you: this.info(this.attachment(target)) });
         }
+        return;
+      }
+
+      case 'set': {
+        const next = getSet(message.setId);
+        if (!next || this.playback() || next.id === this.setId()) return;
+        this.put('set_id', next.id);
+        // Devices download the new sounds and report their progress as usual. Until a device has them all it is
+        // not ready, so its parts are covered by the others and come back to it when it is.
+        this.broadcast({ type: 'state', state: this.roomState() });
         return;
       }
 

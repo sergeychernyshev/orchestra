@@ -24,8 +24,8 @@ export class Performer extends EventTarget {
   #ctx = null;
   #master = null;
   #bus = null;
-  #instruments = null;
-  #buffers = new Map(); // sample url -> AudioBuffer
+  #request = ''; // the score and instrument set last asked for
+  #buffers = new Map(); // sample url -> { buffer, offset, level }
   #parts = new Map(); // part id -> { instrument, events }
   #loadId = 0;
   #playback = null;
@@ -84,8 +84,14 @@ export class Performer extends EventTarget {
 
   // ---------- resources ----------
 
-  /** Fetches and decodes everything the score needs. Safe to call again when the conductor changes score. */
-  async load(scoreId) {
+  /**
+   * Fetches and decodes everything the score needs, with the sounds of the given instrument set.
+   * Call it whenever the room's state arrives: it only does work when the score or the set has changed.
+   */
+  async load(scoreId, setId) {
+    const request = `${scoreId} ${setId}`;
+    if (request === this.#request && !this.error) return;
+    this.#request = request;
     const loadId = ++this.#loadId;
     this.stop();
     this.score = null;
@@ -106,10 +112,9 @@ export class Performer extends EventTarget {
         fetchOk(`/scores/${scoreId}.json`)
           .then((r) => r.json())
           .then((v) => (step(), v)),
-        this.#instruments ?? fetchOk('/instruments.json').then((r) => r.json()),
+        fetchOk(`/sets/${setId}.json`).then((r) => r.json()),
       ]);
       if (loadId !== this.#loadId) return;
-      this.#instruments = instruments;
       step();
 
       const parts = new Map();
@@ -132,12 +137,15 @@ export class Performer extends EventTarget {
           if (!this.#buffers.has(url)) {
             const data = await (await fetchOk(url)).arrayBuffer();
             // callback form: older Safari has no promise-returning decodeAudioData
-            this.#buffers.set(url, await new Promise((resolve, reject) => ctx.decodeAudioData(data, resolve, reject)));
+            const buffer = await new Promise((resolve, reject) => ctx.decodeAudioData(data, resolve, reject));
+            this.#buffers.set(url, { buffer, ...measure(buffer) });
           }
           step();
         }),
       );
       if (loadId !== this.#loadId) return;
+      // sounds of a set that is no longer in use would only take up memory
+      for (const url of [...this.#buffers.keys()]) if (!urls.has(url)) this.#buffers.delete(url);
 
       this.score = score;
       this.#parts = parts;
@@ -255,23 +263,25 @@ export class Performer extends EventTarget {
   #note(instrument, midi, when, seconds, destination) {
     const ctx = this.#ctx;
     const sample = instrument.samples.reduce((a, b) => (Math.abs(b.midi - midi) < Math.abs(a.midi - midi) ? b : a));
-    const buffer = this.#buffers.get(sample.url);
-    if (!buffer) return;
+    const loaded = this.#buffers.get(sample.url);
+    if (!loaded) return;
+    const level = (instrument.gain ?? 1) * (instrument.normalize ? loaded.level : 1);
 
     const start = Math.max(when, ctx.currentTime);
     const source = ctx.createBufferSource();
-    source.buffer = buffer;
+    source.buffer = loaded.buffer;
     source.playbackRate.value = 2 ** ((midi - sample.midi) / 12);
 
     const gain = ctx.createGain();
-    gain.gain.value = instrument.gain ?? 1;
+    gain.gain.value = level;
     source.connect(gain).connect(destination);
-    source.start(start);
+    // skip the silence before the sound (it differs per file and per decoder) so the note starts on time
+    source.start(start, loaded.offset);
 
     if (instrument.sustain) {
       // bowed and blown notes last as long as written, then release; struck notes simply ring out
       const end = start + seconds * 0.96;
-      gain.gain.setValueAtTime(instrument.gain ?? 1, end);
+      gain.gain.setValueAtTime(level, end);
       gain.gain.linearRampToValueAtTime(0, end + 0.07);
       source.stop(end + 0.1);
     }
@@ -322,6 +332,29 @@ export class Performer extends EventTarget {
     osc.start(when);
     osc.stop(when + 0.05);
   }
+}
+
+/**
+ * Where the sound of a sample really begins, and the gain that brings its peak to full scale.
+ * Recorded and MP3-encoded samples start with a little silence and come at very different volumes.
+ */
+function measure(buffer) {
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
+  let peak = 0;
+  for (const data of channels) for (let i = 0; i < data.length; i++) peak = Math.max(peak, Math.abs(data[i]));
+  if (peak === 0) return { offset: 0, level: 1 };
+  const threshold = peak * 0.02;
+  let onset = buffer.length;
+  for (const data of channels) {
+    for (let i = 0; i < onset; i++) {
+      if (Math.abs(data[i]) > threshold) {
+        onset = i;
+        break;
+      }
+    }
+  }
+  // start a touch before the threshold crossing so the attack is not clipped
+  return { offset: Math.max(0, onset / buffer.sampleRate - 0.002), level: 1 / peak };
 }
 
 let silentLoop = null;

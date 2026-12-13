@@ -63,13 +63,13 @@ class OrchestraPlayer extends HTMLElement {
       const s = score();
       $('[data-score-title]').textContent = s.title;
       $('[data-score-composer]').textContent = s.composer;
-      if (performer.score?.id !== s.id) performer.load(s.id);
+      performer.load(s.id, state.setId);
     };
 
     const applyState = (next) => {
-      const scoreChanged = next.scoreId !== state.scoreId;
+      const changed = next.scoreId !== state.scoreId || next.setId !== state.setId;
       state = next;
-      if (scoreChanged) applyScore();
+      if (changed) applyScore();
       update();
     };
 
