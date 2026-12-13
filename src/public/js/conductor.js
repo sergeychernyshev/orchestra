@@ -344,9 +344,10 @@ class OrchestraConductor extends HTMLElement {
       lightsButton.textContent = `Lights: ${lit ? 'on' : 'off'}`;
       lightsButton.setAttribute('aria-pressed', String(lit));
       noFlash.checked = state.noFlash;
-      // one player asking is enough, and the conductor cannot overrule it
-      noFlash.disabled = !room.connected || flash.sensitive;
-      flashNote.hidden = !flash.sensitive;
+      // The box is the conductor's own choice; it also shows ticked, and locked, while the room has not agreed
+      // to flashing. The conductor can take back their own choice but cannot overrule the room.
+      noFlash.disabled = !room.connected || (flash.sensitive && !state.flashRuledOut);
+      flashNote.hidden = !flash.sensitive || state.flashRuledOut;
       lightsButton.disabled = !room.connected || state.noFlash;
       lightTheme.disabled = state.noFlash;
       renderCredit(document, data.sets, state.setId);

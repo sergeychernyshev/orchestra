@@ -21,11 +21,11 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
       <main>
         <p class="piece"><span data-score-title>${esc(score.title)}</span> <small data-score-composer>${esc(score.composer)}</small></p>
 
-        <section class="card choice" data-flash-choice role="radiogroup" aria-labelledby="flash-title">
+        <section class="card choice" data-flash-choice role="radiogroup" aria-labelledby="flash-title"${state.flashRuledOut ? ' hidden' : ''}>
           <h2 id="flash-title">Flashing lights during the concert</h2>
           <p class="please">Please choose one</p>
-          <label><input type="radio" name="flash" value="ok" form="join" autocomplete="off" required /> Fine with me</label>
-          <label><input type="radio" name="flash" value="no" form="join" autocomplete="off" required /> No flashing lights, please</label>
+          <label><input type="radio" name="flash" value="ok" form="join" autocomplete="off"${state.flashRuledOut ? '' : ' required'} /> Fine with me</label>
+          <label><input type="radio" name="flash" value="no" form="join" autocomplete="off"${state.flashRuledOut ? '' : ' required'} /> No flashing lights, please</label>
           <p class="hint">We’d like phone screens to flash along with the music. If that’s a problem for you, just say no. The lights will stay off for everyone, and no one will know who asked.</p>
         </section>
 

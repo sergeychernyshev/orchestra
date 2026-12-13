@@ -191,7 +191,9 @@ everyone is fine with flashing, never who, and cannot overrule it.
 A page that is merely open is not a player: it appears on the conductor's list and in the big screen's count only
 once its owner has entered a name and pressed "Join the orchestra", also after a reload.
 
-**No flashing lights**, at the top of the conductor page, is the same switch in the conductor's hands, for
-audiences rather than players. It shows ticked and locked while the room has not agreed to flashing.
+**No flashing lights**, at the top of the conductor page, is the conductor's own choice to run the concert without
+them. While it is ticked the question is not shown to anyone and players join without answering it. Unticking it
+brings the question back for everyone, and flashing stays off until they have all said "fine". The box also shows
+ticked, and locked, while the room has not agreed to flashing.
 
 A device set to reduce motion never flashes or glows itself, whatever was chosen.

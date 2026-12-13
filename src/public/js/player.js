@@ -35,7 +35,8 @@ class OrchestraPlayer extends HTMLElement {
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const name = form.elements.name.value.trim();
-      if (!name || !flashChoice()) return;
+      // the question about flashing lights has to be answered, unless the conductor has ruled them out
+      if (!name || (!state.flashRuledOut && !flashChoice())) return;
       localStorage.setItem(NAME_KEY, name);
       // remembered for a year, so the field is already filled in the next time this device opens any room
       document.cookie = `name=${encodeURIComponent(name)}; Path=/; Max-Age=31536000; SameSite=Lax`;
@@ -54,6 +55,12 @@ class OrchestraPlayer extends HTMLElement {
     // the question is asked again, and until it is answered the room treats this page as a "no".
     const flashRadios = [...document.querySelectorAll('input[name="flash"]')];
     const flashChoice = () => flashRadios.find((radio) => radio.checked)?.value ?? null;
+    // a concert the conductor has decided to run without flashing lights has nothing to ask
+    const flashSection = document.querySelector('[data-flash-choice]');
+    const renderFlashQuestion = () => {
+      flashSection.hidden = state.flashRuledOut;
+      for (const radio of flashRadios) radio.required = !state.flashRuledOut;
+    };
     for (const radio of flashRadios) {
       radio.checked = false; // some browsers put back what was ticked before a reload
       radio.addEventListener('change', () => room.send({ type: 'flash', choice: flashChoice() }));
@@ -218,6 +225,7 @@ class OrchestraPlayer extends HTMLElement {
 
     function update() {
       if (ended) return;
+      renderFlashQuestion();
       // latency compensation is set by the conductor, who can hear which device is off
       performer.trim = you?.trim ?? 0;
       reconcile();

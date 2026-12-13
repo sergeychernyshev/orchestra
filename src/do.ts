@@ -35,6 +35,8 @@ export type RoomState = {
   lights: string;
   /** Nothing on any screen may flash: light mode is off and the sound check is sound only. */
   noFlash: boolean;
+  /** The conductor has chosen a concert without flashing lights, so nobody needs to be asked about them. */
+  flashRuledOut: boolean;
   playback: Playback | null;
   closed: boolean;
 };
@@ -184,6 +186,7 @@ export class OrchestraDO extends DurableObject<Env> {
       setId: this.setId(),
       lights: this.lights(),
       noFlash: this.noFlash(),
+      flashRuledOut: this.get('no_flash') === '1',
       playback: this.playback(),
       closed: this.closed(),
     };
@@ -475,7 +478,10 @@ export class OrchestraDO extends DurableObject<Env> {
   private gone: WebSocket | null = null;
 
   /** Records one page's answer. */
-  private answer(ws: WebSocket, a: Attachment, calm: boolean) {
+  private answer(ws: WebSocket, a: Attachment, choice: unknown) {
+    // no answer (the question is not shown while the conductor has ruled flashing out) changes nothing
+    if (choice !== 'ok' && choice !== 'no') return;
+    const calm = choice === 'no';
     a.calm = calm;
     ws.serializeAttachment(a);
     const refusals = this.refusals();
@@ -530,12 +536,12 @@ export class OrchestraDO extends DurableObject<Env> {
           this.toScreens();
           this.distribute();
           // a player has to have answered about flashing lights: anything but a clear yes counts as a no
-          this.answer(ws, this.attachment(ws), message.flash !== 'ok');
+          this.answer(ws, this.attachment(ws), message.flash);
           return;
 
         case 'flash':
           // the same question, answered by someone who has the page open without (or before) joining
-          this.answer(ws, a, message.choice !== 'ok');
+          this.answer(ws, a, message.choice);
           return;
 
         case 'part':
@@ -618,8 +624,8 @@ export class OrchestraDO extends DurableObject<Env> {
 
       case 'no-flash': {
         const on = message.on === true;
-        // the conductor cannot overrule the room: see noFlash()
-        if (!on && this.flashStatus().sensitive) return;
+        // This is the conductor's own choice. Unticking it does not overrule the room: flashing still waits
+        // for everyone to say it is fine (see noFlash()).
         if (on === (this.get('no_flash') === '1')) return;
         this.put('no_flash', on ? '1' : '0');
         // light mode goes dark with it, and stays off when flashing is allowed again
