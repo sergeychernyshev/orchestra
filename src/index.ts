@@ -1,0 +1,103 @@
+import { OrchestraDO } from './do';
+import { getScore } from './scores';
+import { renderLanding } from './templates/landing';
+import { renderPlayer } from './templates/player';
+import { renderDirector } from './templates/director';
+
+export { OrchestraDO } from './do';
+
+const ROOM_PATTERN = /^[A-Z]{3}-[0-9]{3}$/;
+// no I, L or O: room codes get read aloud and typed on phones
+const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+
+function html(body: string, status = 200): Response {
+  return new Response(body, {
+    status,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+
+function randomRoomId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(6));
+  const letters = [...bytes.slice(0, 3)].map((b) => LETTERS[b % LETTERS.length]).join('');
+  const digits = [...bytes.slice(3)].map((b) => b % 10).join('');
+  return `${letters}-${digits}`;
+}
+
+/** Accepts "abc123", "ABC 123", "abc-123"… and returns the canonical "ABC-123" or null. */
+function normalizeRoomId(input: string | null): string | null {
+  const compact = (input ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const id = `${compact.slice(0, 3)}-${compact.slice(3)}`;
+  return ROOM_PATTERN.test(id) ? id : null;
+}
+
+function room(env: Env, roomId: string): DurableObjectStub<OrchestraDO> {
+  return env.ORCHESTRA_DO.get(env.ORCHESTRA_DO.idFromName(roomId));
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const parts = url.pathname.split('/').filter(Boolean);
+
+    // Landing page
+    if (parts.length === 0) {
+      return html(renderLanding());
+    }
+
+    // Create a room: the creator becomes its director through a secret link
+    if (parts[0] === 'rooms' && parts.length === 1) {
+      if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
+      const token = crypto.randomUUID();
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const roomId = randomRoomId();
+        if (await room(env, roomId).create(token)) {
+          return Response.redirect(`${url.origin}/${roomId}/direct/${token}`, 303);
+        }
+      }
+      return new Response('Could not allocate a room, please try again', { status: 503 });
+    }
+
+    // Join form (works without JavaScript)
+    if (parts[0] === 'join' && parts.length === 1) {
+      const roomId = normalizeRoomId(url.searchParams.get('code'));
+      if (!roomId) return html(renderLanding('That does not look like a room code. It should look like ABC-123.'), 400);
+      return Response.redirect(`${url.origin}/${roomId}`, 303);
+    }
+
+    // WebSocket: all coordination happens inside the room's Durable Object
+    if (parts[0] === 'websocket' && parts.length === 1) {
+      const roomId = normalizeRoomId(url.searchParams.get('room'));
+      if (!roomId) return new Response('Unknown room', { status: 404 });
+      if (request.headers.get('Upgrade') !== 'websocket') {
+        return new Response('Expected Upgrade: websocket', { status: 426 });
+      }
+      return room(env, roomId).fetch(request);
+    }
+
+    // Room pages: /ABC-123 for players, /ABC-123/direct/TOKEN for the director
+    const roomId = normalizeRoomId(parts[0]);
+    if (roomId && parts[0].length <= 7) {
+      if (parts[0] !== roomId) {
+        return Response.redirect(`${url.origin}/${[roomId, ...parts.slice(1)].join('/')}`, 302);
+      }
+      const stub = room(env, roomId);
+      if (!(await stub.exists())) {
+        return html(renderLanding(`There is no room ${roomId}. Check the code with your director.`), 404);
+      }
+
+      if (parts.length === 1) {
+        const state = await stub.getState();
+        return html(renderPlayer(roomId, state, getScore(state.scoreId)!));
+      }
+
+      if (parts.length === 3 && parts[1] === 'direct') {
+        if (!(await stub.checkToken(parts[2]))) return new Response('Invalid director link', { status: 403 });
+        const state = await stub.getState();
+        return html(renderDirector(roomId, parts[2], `${url.origin}/${roomId}`, state));
+      }
+    }
+
+    return env.ASSETS.fetch(request);
+  },
+} satisfies ExportedHandler<Env>;

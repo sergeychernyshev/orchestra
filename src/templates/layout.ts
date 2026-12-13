@@ -1,0 +1,29 @@
+const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+export function esc(value: unknown): string {
+  return String(value).replace(/[&<>"']/g, (c) => ESCAPES[c]);
+}
+
+/** JSON that is safe to embed inside a <script type="application/json"> element. */
+export function json(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, '\\u003c');
+}
+
+export function layout(options: { title: string; body: string; module?: string; data?: unknown; bodyClass?: string }): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="dark light" />
+    <title>${esc(options.title)}</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    ${options.data !== undefined ? `<script type="application/json" id="room-data">${json(options.data)}</script>` : ''}
+    ${options.module ? `<script type="module" src="${esc(options.module)}"></script>` : ''}
+  </head>
+  <body class="${esc(options.bodyClass ?? '')}">
+    ${options.body}
+  </body>
+</html>`;
+}

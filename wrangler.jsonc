@@ -1,0 +1,45 @@
+/**
+ * For more details on how to configure Wrangler, refer to:
+ * https://developers.cloudflare.com/workers/wrangler/configuration/
+ */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "orchestra",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-03-03",
+  "account_id": "724e55bcae2b4d037e3e85b1a4716da1", // Sergey's Personal Account
+  "preview_urls": true,
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["OrchestraDO"]
+    }
+  ],
+  "assets": {
+    "directory": "./src/public",
+    "binding": "ASSETS"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "class_name": "OrchestraDO",
+        "name": "ORCHESTRA_DO"
+      }
+    ]
+  },
+  "observability": {
+    "enabled": true
+  },
+  // Used by `wrangler preview` (pull request builds). Binding the Durable Object here, without a
+  // script_name, gives every preview its own isolated namespace; migrations stay at the top level.
+  "previews": {
+    "durable_objects": {
+      "bindings": [
+        {
+          "class_name": "OrchestraDO",
+          "name": "ORCHESTRA_DO"
+        }
+      ]
+    }
+  }
+}
