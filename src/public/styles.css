@@ -1035,3 +1035,8 @@ orchestra-conductor header > * {
 .choice .hint {
   margin: 0;
 }
+
+/* the stage is a grid with its own gaps: the heading over the tiles needs no margin of its own */
+[data-stage] > h2 {
+  margin: 0;
+}

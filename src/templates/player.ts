@@ -37,7 +37,8 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
         </form>
 
         <section data-stage hidden>
-          <div class="parts" data-parts data-score="${esc(score.id)}" role="group" aria-label="Your part">
+          <h2 id="parts-title">Select your main instrument</h2>
+          <div class="parts" data-parts data-score="${esc(score.id)}" role="group" aria-labelledby="parts-title">
             ${score.parts
               .map(
                 (p) =>
