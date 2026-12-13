@@ -1,7 +1,7 @@
 import { Room, roomData } from './room.js';
 import { ClockSync, syncQuality } from './clock.js';
 import { Performer, runCheck } from './audio.js';
-import { renderNow, renderParts, formatOffset, QUALITY_LABEL } from './ui.js';
+import { renderNow, renderParts, renderCredit, formatOffset, QUALITY_LABEL } from './ui.js';
 import { CHIRP_HZ, PATTERN, openMic, measure } from './calibrate.js';
 
 const isReady = (p) =>
@@ -317,19 +317,7 @@ class OrchestraConductor extends HTMLElement {
       scoreSelect.disabled = playing;
       setSelect.value = state.setId;
       setSelect.disabled = playing;
-      const set = data.sets.find((s) => s.id === state.setId);
-      const credit = $('[data-set-credit]');
-      credit.hidden = !set.license;
-      if (credit.dataset.set !== set.id) {
-        credit.dataset.set = set.id;
-        const link = Object.assign(document.createElement('a'), {
-          href: set.licenseUrl,
-          textContent: set.license,
-          target: '_blank',
-          rel: 'noopener',
-        });
-        credit.replaceChildren(`Sounds: ${set.credit}, `, link, '.');
-      }
+      renderCredit(document, data.sets, state.setId);
       checkButton.disabled = playing || calibrating || !room.connected || list.length === 0;
       calibrateAll.disabled = playing || calibrating || !room.connected || ready === 0;
       for (const entry of players.values()) entry.auto.disabled = playing || calibrating || !isReady(entry.info);

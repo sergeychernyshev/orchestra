@@ -1,7 +1,7 @@
 import { RoomState } from '../do';
 import { SCORES, SCORE_META } from '../scores';
 import { SETS, SET_META } from '../sets';
-import { esc, joinQr, layout } from './layout';
+import { esc, joinQr, layout, setCredit } from './layout';
 
 export function renderConductor(roomId: string, token: string, joinUrl: string, state: RoomState): string {
   const qrSvg = joinQr(joinUrl);
@@ -70,7 +70,7 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
             <button type="button" data-start class="primary" disabled>Start</button>
             <button type="button" data-stop class="danger" hidden>Stop</button>
           </div>
-          <p class="hint" data-set-credit hidden></p>
+          ${setCredit(state.setId)}
           <p class="hint" data-own>
             This device: <span data-own-status>syncing…</span>
             <span data-unlock-hint><button type="button" data-unlock class="link">Enable audio here</button> to hear the sound check.</span>

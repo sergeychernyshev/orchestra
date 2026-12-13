@@ -718,3 +718,22 @@ orchestra-conductor.closed main > :not([data-closed]) {
     animation: none;
   }
 }
+
+/* Credit for the instrument sounds in use (required by their licences) */
+.credit {
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-align: center;
+  margin: 1.5rem 0 0;
+}
+
+.credit a {
+  color: inherit;
+}
+
+orchestra-screen .credit {
+  grid-column: 1 / -1;
+  align-self: end;
+  font-size: 1.3vw;
+  margin: 0;
+}
