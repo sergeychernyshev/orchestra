@@ -43,6 +43,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
             <span data-now-detail></span>
           </div>
           <progress data-progress value="0" max="1" hidden></progress>
+          <p class="test"><button type="button" data-test>Play a test note</button></p>
 
           <ul class="checks">
             <li data-check="connection">Connection <span></span></li>
@@ -51,7 +52,6 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
             <li data-check="audio">Audio <span></span></li>
           </ul>
 
-          <p><button type="button" data-test>Play a test note</button></p>
         </section>
 
         <noscript><p class="error">This page needs JavaScript to keep time and make sound.</p></noscript>

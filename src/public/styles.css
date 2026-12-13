@@ -761,3 +761,12 @@ orchestra-screen .credit {
   font-size: min(1.5vw, 3vh);
   margin: 0;
 }
+
+/* the test-note button sits directly under the "ready" box on a player's phone */
+.test {
+  margin: 0;
+}
+
+.test button {
+  width: 100%;
+}

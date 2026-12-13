@@ -52,7 +52,11 @@ class OrchestraPlayer extends HTMLElement {
       if (tile && tile.dataset.state !== 'primary') room.send({ type: 'part', partId: tile.dataset.part });
     });
 
-    $('[data-test]').addEventListener('click', async () => {
+    const testButton = $('[data-test]');
+    // once the conductor has started the piece (count-in included), nobody should be making stray sounds
+    const showOn = () => Boolean(state.playback && clock.serverNow() < state.playback.endAt);
+    testButton.addEventListener('click', async () => {
+      if (showOn()) return;
       await performer.unlock();
       performer.testNote(you?.partId ?? score().parts[0].id);
     });
@@ -207,6 +211,7 @@ class OrchestraPlayer extends HTMLElement {
 
     const frame = () => {
       if (ended) return;
+      testButton.disabled = showOn();
       const allSet = room.connected && clock.synced && performer.ready && performer.audioReady;
       renderNow(this, {
         playback: state.playback,
