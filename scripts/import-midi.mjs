@@ -7,8 +7,10 @@
 //   --composer "J. Pachelbel"  (default: empty)
 //   --bpm 96                   override the tempo found in the file
 //   --grid 4                   steps per beat that notes are snapped to: 4 = sixteenths, 12 also allows triplets
-//                              (default: whichever of the two fits the file better)
+//                              (default: the coarsest of 4, 8, 12, 24, 48 that fits the file)
+//   --credit "Typeset by …"    who made the file and its licence, shown with the piece (needed for CC BY files)
 //   --instrument 2=cello       play part 2 (as numbered in the summary) with another instrument; repeatable
+//   --name 2="Violin II"       what part 2 is called; repeatable
 //   --drop 5                   leave part 5 out; repeatable
 //   --dry-run                  print the summary without writing anything
 //
@@ -240,10 +242,11 @@ export function midiToScore(bytes, options = {}) {
   let parts = [...groups.values()].filter((g) => g.notes.length > 0);
   if (parts.length === 0) throw new Error('The file contains no notes');
 
-  // snap to a grid: sixteenths, or twelfths of a beat when the piece has triplets
-  const error = (grid) =>
-    parts.reduce((sum, p) => sum + p.notes.reduce((s, n) => s + Math.abs(n.start * grid - Math.round(n.start * grid)) / grid, 0), 0);
-  const grid = options.grid ?? (error(12) < error(4) * 0.5 ? 12 : 4);
+  // snap to a grid: the coarsest of these steps per beat that fits where the notes actually start
+  const starts = parts.flatMap((p) => p.notes.map((n) => n.start));
+  const error = (grid) => starts.reduce((sum, start) => sum + Math.abs(start * grid - Math.round(start * grid)) / grid, 0) / starts.length;
+  const GRIDS = [4, 8, 12, 24, 48];
+  const grid = options.grid ?? GRIDS.find((g) => error(g) < 0.004) ?? GRIDS.reduce((best, g) => (error(g) < error(best) ? g : best));
   for (const part of parts) {
     part.notes = part.notes.map((n) => {
       const start = Math.round(n.start * grid);
@@ -265,7 +268,8 @@ export function midiToScore(bytes, options = {}) {
     const instrument = options.instruments?.[number] ?? instrumentFor(part.program, pitches[pitches.length >> 1]);
     if (!INSTRUMENTS.includes(instrument)) throw new Error(`Unknown instrument "${instrument}". Available: ${INSTRUMENTS.join(', ')}`);
     const voices = toVoices(part.notes);
-    const baseName = part.name || `${GM_FAMILIES[part.program >> 3] ?? 'Part'} ${number}`;
+    const baseName =
+      options.names?.[number] ?? (part.name.replace(/[:\s]+$/, '') || `${GM_FAMILIES[part.program >> 3] ?? 'Part'} ${number}`);
     const count = (used.get(baseName) ?? 0) + 1;
     used.set(baseName, count);
     const name = count > 1 ? `${baseName} ${count}` : baseName;
@@ -289,6 +293,7 @@ export function midiToScore(bytes, options = {}) {
     id: options.id,
     title: options.title || tracks.find((t) => t.name)?.name || options.id,
     composer: options.composer ?? '',
+    ...(options.credit ? { credit: options.credit } : {}),
     bpm: options.bpm ?? fileBpm,
     beatsPerBar,
     bars,
@@ -301,7 +306,7 @@ export function midiToScore(bytes, options = {}) {
 // ---------- command line ----------
 
 function main(argv) {
-  const options = { instruments: {}, drop: [] };
+  const options = { instruments: {}, names: {}, drop: [] };
   let file = null;
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -318,7 +323,11 @@ function main(argv) {
     else if (arg === '--instrument') {
       const [number, instrument] = value().split('=');
       options.instruments[Number(number)] = instrument;
-    } else if (arg === '--dry-run') options.dryRun = true;
+    } else if (arg === '--name') {
+      const [number, ...name] = value().split('=');
+      options.names[Number(number)] = name.join('=');
+    } else if (arg === '--credit') options.credit = value();
+    else if (arg === '--dry-run') options.dryRun = true;
     else if (arg.startsWith('--')) throw new Error(`Unknown option ${arg}`);
     else file = arg;
   }

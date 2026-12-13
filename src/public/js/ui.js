@@ -102,6 +102,13 @@ export function showCurtain() {
 }
 
 /** Keeps the "Sounds: …" credit line in step with the instrument set in use. */
+export function renderScoreCredit(root, score) {
+  const credit = root.querySelector('[data-score-credit]');
+  if (!credit) return;
+  credit.textContent = score?.credit ?? '';
+  credit.hidden = !score?.credit;
+}
+
 export function renderCredit(root, sets, setId) {
   const credit = root.querySelector('[data-set-credit]');
   if (!credit || credit.dataset.set === setId) return;

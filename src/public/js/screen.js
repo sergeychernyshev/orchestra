@@ -1,7 +1,7 @@
 import { Room, roomData } from './room.js';
 import { ClockSync } from './clock.js';
 import { keepAwake, releaseAwake } from './audio.js';
-import { renderNow, renderCredit, showCurtain } from './ui.js';
+import { renderNow, renderCredit, renderScoreCredit, showCurtain } from './ui.js';
 
 // Projector view: shows how to join, how many players are in, and follows the performance. It makes no sound.
 class OrchestraScreen extends HTMLElement {
@@ -22,11 +22,13 @@ class OrchestraScreen extends HTMLElement {
     room.addEventListener('welcome', (e) => {
       state = e.detail.state;
       renderCredit(document, data.sets, state.setId);
+      renderScoreCredit(document, score());
       setCount(e.detail.count);
     });
     room.addEventListener('state', (e) => {
       state = e.detail.state;
       renderCredit(document, data.sets, state.setId);
+      renderScoreCredit(document, score());
     });
     room.addEventListener('count', (e) => setCount(e.detail.count));
     room.addEventListener('ended', () => {
