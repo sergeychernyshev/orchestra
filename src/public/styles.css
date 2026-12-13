@@ -685,6 +685,36 @@ orchestra-screen {
   font-variant-numeric: tabular-nums;
 }
 
+.screen-piece {
+  display: grid;
+  gap: 0.5vh;
+}
+
+.screen-piece strong {
+  font-size: min(3.4vw, 6vh);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.screen-piece span {
+  font-size: min(2vw, 3.6vh);
+  color: var(--muted);
+}
+
+.screen-piece span:empty {
+  display: none;
+}
+
+/* during a performance the head count gives some of its height to the bar counter */
+.screen-info:has(.now:not([data-mode='idle'])) .screen-count strong {
+  font-size: min(9vw, 15vh);
+}
+
+/* nothing to count until the conductor starts */
+.screen .now[data-mode='idle'] {
+  display: none;
+}
+
 .screen .now {
   min-height: 0;
   padding: min(2vw, 3vh);
@@ -701,7 +731,8 @@ orchestra-screen {
 }
 
 .screen .now[data-mode='countdown'] strong {
-  font-size: min(8vw, 13vh);
+  font-size: min(6vw, 10vh);
+  line-height: 1;
 }
 
 .screen .now[data-mode='playing'] span {
@@ -846,6 +877,20 @@ orchestra-screen .credit {
   grid-column: 1 / -1;
   font-size: min(1.5vw, 3vh);
   margin: 0;
+}
+
+.screen-full {
+  position: fixed;
+  right: 1.5vw;
+  bottom: 1.5vh;
+  min-height: 0;
+  padding: 0.4rem 0.8rem;
+  font-size: max(0.8rem, min(1.2vw, 2.4vh));
+}
+
+/* once the page fills the screen the button fades out of the picture until someone reaches for it */
+:fullscreen .screen-full:not(:hover, :focus-visible) {
+  opacity: 0.15;
 }
 
 /* the test-note button sits directly under the "ready" box on a player's phone */
@@ -1039,4 +1084,133 @@ orchestra-conductor header > * {
 /* the stage is a grid with its own gaps: the heading over the tiles needs no margin of its own */
 [data-stage] > h2 {
   margin: 0;
+}
+
+/* the conductor's own pieces: a MIDI file, a look at what is in it, and the pieces added so far */
+.upload {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.upload h2,
+.upload .hint,
+.upload label {
+  margin: 0;
+}
+
+.upload form {
+  display: grid;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.upload-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
+
+.upload [data-tone='poor'] {
+  color: var(--poor);
+}
+
+.upload [data-tone='good'] {
+  color: var(--good);
+}
+
+.upload ul.hint {
+  padding-left: 1.1rem;
+}
+
+.upload .buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* a long track list scrolls sideways inside its box on a phone instead of widening the page */
+.tracks-wrap {
+  overflow-x: auto;
+}
+
+.tracks select,
+.tracks td.name input {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.5rem;
+}
+
+.tracks td.name input {
+  min-width: 9rem;
+}
+
+.tracks input[type='checkbox'] {
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.uploads {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.4rem;
+}
+
+.uploads li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.4rem 0.4rem 0.4rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.uploads span {
+  display: grid;
+  min-width: 0;
+}
+
+.uploads strong,
+.uploads small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.uploads small {
+  color: var(--muted);
+}
+
+.uploads div {
+  display: flex;
+  flex: none;
+  /* on a phone the buttons drop under the title and wrap there */
+  max-width: 100%;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.uploads button,
+.uploads a.button {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.8rem;
+}
+
+/* the download link sits between two buttons and looks like them */
+.uploads a.button {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--wood);
+  border-radius: 0.5rem;
+  background: var(--wood-deep);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
 }

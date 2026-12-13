@@ -1,4 +1,4 @@
-import { Room, roomData } from './room.js';
+import { Room, roomData, findScore } from './room.js';
 import { ClockSync } from './clock.js';
 import { keepAwake, releaseAwake } from './audio.js';
 import { renderNow, renderCredit, renderScoreCredit, showCurtain } from './ui.js';
@@ -12,7 +12,7 @@ class OrchestraScreen extends HTMLElement {
     let state = data.state;
     let ended = false;
 
-    const score = () => data.scores.find((s) => s.id === state.scoreId);
+    const score = () => findScore(data.scores, state);
 
     const setCount = (count) => {
       this.querySelector('[data-count]').textContent = count;
@@ -49,9 +49,29 @@ class OrchestraScreen extends HTMLElement {
       }
     });
 
+    // the button appears only where the browser can do it (an iPhone cannot)
+    const full = this.querySelector('[data-fullscreen]');
+    if (document.fullscreenEnabled) {
+      full.hidden = false;
+      full.addEventListener('click', () => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else document.documentElement.requestFullscreen().catch(() => {});
+      });
+      document.addEventListener('fullscreenchange', () => {
+        full.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen';
+      });
+    }
+
+    const pieceTitle = this.querySelector('[data-piece-title]');
+    const pieceComposer = this.querySelector('[data-piece-composer]');
+
     const frame = () => {
       if (ended) return;
-      renderNow(this, { playback: state.playback, score: score(), clock, idleTitle: score().title, idleDetail: score().composer });
+      // what is on the stands stays up through the count-in and the performance; the bar counter goes under it
+      const { title, composer } = score();
+      if (pieceTitle.textContent !== title) pieceTitle.textContent = title;
+      if (pieceComposer.textContent !== composer) pieceComposer.textContent = composer;
+      renderNow(this, { playback: state.playback, score: score(), clock, idleTitle: '' });
       requestAnimationFrame(frame);
     };
 

@@ -1,6 +1,32 @@
 {
-  "bass-drum": { "name": "Bass drum", "gain": 0.9, "source": "Percussion/BDrumNewhit_v3_rr1_Sum.wav", "icon": "drum", "gmNotes": [35, 36] },
-  "snare": { "name": "Snare drum", "gain": 0.7, "source": "Percussion/Snare2-HitNS_v5_rr1_Sum.wav", "icon": "drum", "gmNotes": [38, 40] },
+  "bass-drum": {
+    "name": "Bass drum",
+    "gain": 0.9,
+    "source": "Percussion/BDrumNewhit_v3_rr1_Sum.wav",
+    "icon": "drum",
+    "gmNotes": [35, 36]
+  },
+  "snare": {
+    "name": "Snare drum",
+    "gain": 0.7,
+    "source": "Percussion/Snare2-HitNS_v5_rr1_Sum.wav",
+    "icon": "drum",
+    "gmNotes": [38, 40]
+  },
+  "tom-low": {
+    "name": "Low tom",
+    "gain": 0.8,
+    "source": "VSCO 1 Percussion/drums/tenor/tenor_lower/tenor_ff_1.wav",
+    "icon": "drum",
+    "gmNotes": [41, 43, 45, 66]
+  },
+  "tom-high": {
+    "name": "High tom",
+    "gain": 0.8,
+    "source": "VSCO 1 Percussion/drums/tenor/tenor_higher/tenorH_f_1.wav",
+    "icon": "drum",
+    "gmNotes": [47, 48, 50, 65]
+  },
   "cymbals": {
     "name": "Cymbals",
     "gain": 0.7,
@@ -8,11 +34,193 @@
     "icon": "cymbals",
     "gmNotes": [49, 52, 55, 57]
   },
+  "suspended-cymbal": {
+    "name": "Suspended cymbal",
+    "gain": 0.5,
+    "source": "Percussion/susCymb1-hitstick_f_rr1.wav",
+    "icon": "cymbals",
+    "gmNotes": [46, 51, 53, 59]
+  },
+  "shaker": {
+    "name": "Shaker",
+    "gain": 0.5,
+    "source": "VSCO 1 Percussion/varWood/Camo's Shaker/shake3.wav",
+    "icon": "shaker",
+    "gmNotes": [42, 44, 82]
+  },
+  "tambourine": {
+    "name": "Tambourine",
+    "gain": 0.6,
+    "source": "Percussion/Tamb1-Hit_v2_rr1_Sum.wav",
+    "icon": "shaker",
+    "gmNotes": [54]
+  },
+  "cowbell": {
+    "name": "Cowbell",
+    "gain": 0.6,
+    "source": "Percussion/Cowbell1_Hit_v3_rr2_Sum.wav",
+    "icon": "bell",
+    "gmNotes": [56]
+  },
+  "vibraslap": {
+    "name": "Vibraslap",
+    "gain": 0.6,
+    "source": "VSCO 1 Percussion/varWood/vibraslap4.wav",
+    "icon": "block",
+    "gmNotes": [58]
+  },
+  "bongo-high": {
+    "name": "High bongo",
+    "gain": 0.7,
+    "source": "VSCO 1 Percussion/drums/other/Bongos/HighBongo2.wav",
+    "icon": "drum",
+    "gmNotes": [60]
+  },
+  "bongo-low": {
+    "name": "Low bongo",
+    "gain": 0.7,
+    "source": "VSCO 1 Percussion/drums/other/Bongos/LowBongo2.wav",
+    "icon": "drum",
+    "gmNotes": [61]
+  },
+  "conga-high": {
+    "name": "High conga",
+    "gain": 0.7,
+    "source": "Percussion/Quinto-HitN_v2_rr1_Sum.wav",
+    "icon": "drum",
+    "gmNotes": [62, 63]
+  },
+  "conga-low": {
+    "name": "Low conga",
+    "gain": 0.7,
+    "source": "Percussion/Tumba-HitN_v2_rr1_Sum.wav",
+    "icon": "drum",
+    "gmNotes": [64]
+  },
+  "agogo": {
+    "name": "Agogo bell",
+    "gain": 0.6,
+    "source": "VSCO 1 Percussion/varMetal/various/agogoBell3_f_1.wav",
+    "icon": "bell",
+    "gmNotes": [67, 68]
+  },
+  "cabasa": {
+    "name": "Cabasa",
+    "gain": 0.5,
+    "source": "VSCO 1 Percussion/varMetal/various/cabasa_1.wav",
+    "icon": "shaker",
+    "gmNotes": [69]
+  },
+  "maracas": {
+    "name": "Maracas",
+    "gain": 0.5,
+    "source": "VSCO 1 Percussion/varWood/maraca5.wav",
+    "icon": "shaker",
+    "gmNotes": [70]
+  },
+  "guiro": {
+    "name": "Guiro",
+    "gain": 0.6,
+    "source": "Percussion/Guiro-Hit_v1_rr1_Sum.wav",
+    "icon": "block",
+    "gmNotes": [73, 74]
+  },
+  "claves": {
+    "name": "Claves",
+    "gain": 0.6,
+    "source": "Percussion/Claves1_Hit_v2_rr1_Sum.wav",
+    "icon": "block",
+    "gmNotes": [37, 75, 85]
+  },
+  "wood-block": {
+    "name": "Wood block",
+    "gain": 0.6,
+    "source": "Percussion/LogDrumHi_MedM_v2_rr1_Sum.wav",
+    "icon": "block",
+    "gmNotes": [76]
+  },
+  "log-drum": {
+    "name": "Log drum",
+    "gain": 0.7,
+    "source": "Percussion/LogDrumLo_MedM_v2_rr1_Sum.wav",
+    "icon": "block",
+    "gmNotes": [77]
+  },
   "triangle": {
     "name": "Triangle",
     "gain": 0.5,
     "source": "Percussion/Triangle6-HitM_v1_rr2_Sum.wav",
     "icon": "triangle",
     "gmNotes": [80, 81]
+  },
+  "sleigh-bells": {
+    "name": "Sleigh bells",
+    "gain": 0.5,
+    "source": "Percussion/Sleighbells_Hit_v1_rr2_Mid.wav",
+    "icon": "bell",
+    "gmNotes": [83]
+  },
+  "bell-tree": {
+    "name": "Bell tree",
+    "gain": 0.5,
+    "source": "Percussion/BellTree_Stroke1_v1_Sum.wav",
+    "icon": "bell",
+    "gmNotes": [84]
+  },
+  "slapstick": {
+    "name": "Slapstick",
+    "gain": 0.6,
+    "source": "VSCO 1 Percussion/varWood/slapstick2.wav",
+    "icon": "block",
+    "gmNotes": [39]
+  },
+  "gong": {
+    "name": "Gong",
+    "gain": 0.7,
+    "source": "VSCO 1 Percussion/varMetal/Gong/gong_hit_mf_3.wav",
+    "icon": "cymbals",
+    "gmNotes": []
+  },
+  "finger-cymbals": {
+    "name": "Finger cymbals",
+    "gain": 0.5,
+    "source": "VSCO 1 Percussion/varMetal/various/Fing_Cymb.wav",
+    "icon": "cymbals",
+    "gmNotes": []
+  },
+  "wind-chimes": {
+    "name": "Wind chimes",
+    "gain": 0.5,
+    "source": "VSCO 1 Percussion/varMetal/various/windchimes_asc1.wav",
+    "icon": "bell",
+    "gmNotes": []
+  },
+  "anvil": {
+    "name": "Anvil",
+    "gain": 0.6,
+    "source": "Percussion/Anvil_Hit1_v2_Sum.wav",
+    "icon": "bell",
+    "gmNotes": []
+  },
+  "brake-drum": {
+    "name": "Brake drum",
+    "gain": 0.6,
+    "source": "Percussion/BrakeDrum1_Hammer_v2_Sum.wav",
+    "icon": "bell",
+    "gmNotes": []
+  },
+  "ratchet": {
+    "name": "Ratchet",
+    "gain": 0.5,
+    "source": "Percussion/Ratchet1-Crank_v1_rr1_Sum.wav",
+    "icon": "block",
+    "gmNotes": []
+  },
+  "flexatone": {
+    "name": "Flexatone",
+    "gain": 0.5,
+    "source": "VSCO 1 Percussion/varMetal/various/flexatone_slap1.wav",
+    "icon": "bell",
+    "gmNotes": []
   }
 }

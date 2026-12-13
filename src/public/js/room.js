@@ -77,3 +77,13 @@ export class Room extends EventTarget {
 export function roomData() {
   return JSON.parse(document.getElementById('room-data').textContent);
 }
+
+/** The piece the hall is set to: one that ships with the project, or one the conductor uploaded to this hall. */
+export function findScore(scores, state) {
+  return [...scores, ...(state.uploads ?? [])].find((s) => s.id === state.scoreId) ?? scores[0];
+}
+
+/** Where a device downloads a piece from. Uploaded pieces (ids starting "u-") are kept by their hall. */
+export function scoreUrl(roomId, scoreId) {
+  return scoreId.startsWith('u-') ? `/${roomId}/scores/${scoreId}.json` : `/scores/${scoreId}.json`;
+}

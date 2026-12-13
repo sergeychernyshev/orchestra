@@ -4,14 +4,14 @@ import { parsePart } from './score.js';
 import { tempoMap } from './tempo.js';
 
 const FAMILIES = {
-  woodwind: ['flute', 'oboe', 'clarinet', 'bassoon'],
+  woodwind: ['piccolo', 'flute', 'oboe', 'clarinet', 'bassoon'],
   brass: ['horn', 'trumpet', 'trombone', 'tuba'],
-  percussion: ['timpani', 'bass-drum', 'snare', 'cymbals', 'triangle'],
-  keys: ['marimba', 'harp', 'piano'],
+  keys: ['marimba', 'xylophone', 'glockenspiel', 'harp', 'piano', 'organ'],
   strings: ['violin', 'viola', 'cello', 'contrabass'],
 };
 const ORDER = Object.values(FAMILIES).flat();
-const familyOf = (instrument) => Object.keys(FAMILIES).find((f) => FAMILIES[f].includes(instrument)) ?? 'keys';
+// everything else is percussion: timpani and the long list of drums, cymbals, shakers and bells
+const familyOf = (instrument) => Object.keys(FAMILIES).find((f) => FAMILIES[f].includes(instrument)) ?? 'percussion';
 
 // a theme is either one colour for everyone, a colour per family, or a function of the instrument
 const byFamily = (colors) => (instrument) => colors[familyOf(instrument)];
@@ -26,8 +26,13 @@ const THEMES = [
   {
     id: 'rainbow',
     name: 'Rainbow, by instrument',
-    // every instrument its own hue, in score order from the flutes round to the double basses
-    color: (instrument) => `hsl(${Math.round((Math.max(0, ORDER.indexOf(instrument)) * 360) / ORDER.length)} 100% 55%)`,
+    // every instrument its own hue, in score order from the piccolo round to the double basses
+    color: (instrument) => {
+      const place = ORDER.indexOf(instrument);
+      // the percussion section is not in the list: each of its instruments gets a hue from its own name
+      const hue = place >= 0 ? (place * 360) / ORDER.length : [...instrument].reduce((sum, ch) => sum * 31 + ch.charCodeAt(0), 7) % 360;
+      return `hsl(${Math.round(hue)} 100% 55%)`;
+    },
   },
   {
     id: 'fire',

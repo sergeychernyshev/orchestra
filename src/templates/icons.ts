@@ -47,6 +47,18 @@ const SYMBOLS: Record<string, string> = {
     <ellipse cx="24" cy="32" rx="20" ry="5" transform="rotate(10 24 32)" />
     <path d="M24 13.500V8M24 35.500V41" />
     <circle cx="24" cy="6.500" r="1.800" fill="currentColor" /><circle cx="24" cy="42.500" r="1.800" fill="currentColor" />`,
+  shaker: `
+    <ellipse cx="31" cy="15" rx="11" ry="9" transform="rotate(-40 31 15)" />
+    <path d="M23.500 23 6 43" />
+    <path d="M27 12.500l.01 0M32 16l.01 0M34 10.500l.01 0" stroke-width="3" />`,
+  bell: `
+    <path d="M15 12h18l6 26H9z" />
+    <path d="M19 12V6h10v6" />
+    <path d="M24 30v6" /><circle cx="24" cy="39" r="2.400" fill="currentColor" />`,
+  block: `
+    <rect x="6" y="18" width="36" height="18" rx="3" />
+    <path d="M10 24h28" />
+    <path d="M30 4 20 15" /><circle cx="19" cy="16" r="2.600" fill="currentColor" />`,
   triangle: `
     <path d="M24 6 6 40h30" />
     <path d="M24 6l15.500 29" />

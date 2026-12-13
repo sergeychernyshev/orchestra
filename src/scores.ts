@@ -35,15 +35,27 @@ export function scoreDurationMs(score: Score, rate = 1): number {
   return tempoMap(score, rate).msAt(score.bars * score.beatsPerBar);
 }
 
-/** Scores without their notes: what pages need for rendering before the full score is downloaded. */
-export const SCORE_META: Score[] = SCORES.map(({ id, title, composer, credit, bpm, tempo, beatsPerBar, bars, parts }) => ({
-  id,
-  title,
-  composer,
-  credit,
-  bpm,
-  tempo,
-  beatsPerBar,
-  bars,
-  parts: parts.map(({ id, name, instrument }) => ({ id, name, instrument })),
-}));
+/** A score without its notes: what pages need for rendering before the full score is downloaded. */
+export function scoreMeta({ id, title, composer, credit, bpm, tempo, beatsPerBar, bars, parts }: Score): Score {
+  return {
+    id,
+    title,
+    composer,
+    credit,
+    bpm,
+    tempo,
+    beatsPerBar,
+    bars,
+    parts: parts.map(({ id, name, instrument }) => ({ id, name, instrument })),
+  };
+}
+
+export const SCORE_META: Score[] = SCORES.map(scoreMeta);
+
+/** Pieces a conductor uploaded live only in their concert hall; their ids start with this. */
+export const UPLOAD_PREFIX = 'u-';
+
+/** The piece a hall is set to: one that ships with the project, or one uploaded to that hall. */
+export function findScore(state: { scoreId: string; uploads: Score[] }): Score {
+  return SCORE_META.find((s) => s.id === state.scoreId) ?? state.uploads.find((s) => s.id === state.scoreId) ?? SCORE_META[0];
+}

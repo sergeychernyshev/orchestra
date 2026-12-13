@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { DEFAULT_SCORE_ID, getScore, Score, scoreDurationMs } from './scores';
+import { DEFAULT_SCORE_ID, getScore, Score, scoreDurationMs, scoreMeta, UPLOAD_PREFIX } from './scores';
 import { DEFAULT_SET_ID, getSet } from './sets';
 import { isLightTheme, LIGHTS_OFF } from './public/js/lights.js';
 
@@ -10,7 +10,7 @@ const NAME_LENGTH = 40;
  * Players type their own names and everybody's ends up on the conductor's screen, so keep them to plain,
  * single-line text: no control or invisible characters, no direction overrides, no stacks of combining marks.
  */
-export function cleanName(input: unknown): string {
+export function cleanName(input: unknown, maxLength = NAME_LENGTH): string {
   const text = (typeof input === 'string' ? input : '')
     .normalize('NFC')
     // joiners (U+200C, U+200D) stay: emoji such as families and some scripts are built with them
@@ -19,7 +19,7 @@ export function cleanName(input: unknown): string {
     .replace(/\s+/gu, ' ')
     .trim();
   // cut by character, not by UTF-16 unit, so an emoji is never left split in half
-  const name = [...text].slice(0, NAME_LENGTH).join('').trim();
+  const name = [...text].slice(0, maxLength).join('').trim();
   // a name nobody can see is no name
   return /[^\s\u200C\u200D\p{M}]/u.test(name) ? name : '';
 }
@@ -31,6 +31,8 @@ export type Playback = { scoreId: string; rate: number; startAt: number; endAt: 
 /** `lights` is 'off' or the id of a colour theme: while it is on, each phone's screen glows as it plays. */
 export type RoomState = {
   scoreId: string;
+  /** Pieces the conductor uploaded to this hall, without their notes. They go when the hall closes. */
+  uploads: Score[];
   setId: string;
   lights: string;
   /** Nothing on any screen may flash: light mode is off and the sound check is sound only. */
@@ -83,6 +85,9 @@ type Attachment = {
 /** What the conductor is told about flashing: that somebody asked for none, never who. */
 export type FlashStatus = { sensitive: boolean };
 
+const MAX_UPLOADS = 12;
+// a row of the SQLite store holds 2 MB at most; the longest symphonic movement is a fraction of this
+const MAX_SCORE_CHARS = 1_500_000;
 const LEAD_MIN_MS = 2_000;
 const LEAD_MAX_MS = 20_000;
 const CLOSE_REPLACED = 4000;
@@ -111,6 +116,12 @@ export class OrchestraDO extends DurableObject<Env> {
         name TEXT NOT NULL DEFAULT '',
         part_id TEXT,
         updated_at INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS scores (
+        id TEXT PRIMARY KEY,
+        meta TEXT NOT NULL,
+        json TEXT NOT NULL,
+        created_at INTEGER NOT NULL
       );
     `);
     // added after the first release: rooms created before it lack the column
@@ -150,7 +161,37 @@ export class OrchestraDO extends DurableObject<Env> {
   // ---------- room state ----------
 
   private score(): Score {
-    return getScore(this.get('score_id')) ?? getScore(DEFAULT_SCORE_ID)!;
+    return this.findScore(this.get('score_id')) ?? getScore(DEFAULT_SCORE_ID)!;
+  }
+
+  private findScore(id: unknown): Score | undefined {
+    if (typeof id !== 'string') return undefined;
+    return getScore(id) ?? this.uploads().find((score) => score.id === id);
+  }
+
+  /** Pieces uploaded to this hall, without their notes; read from storage once and then kept in memory. */
+  private uploads(): Score[] {
+    this.uploadsCache ??= this.sql
+      .exec<{ meta: string }>('SELECT meta FROM scores ORDER BY created_at, id')
+      .toArray()
+      .map((row) => JSON.parse(row.meta) as Score);
+    return this.uploadsCache;
+  }
+  private uploadsCache: Score[] | null = null;
+
+  /** Puts a different piece on the stands: parts differ between scores, so the ready players are dealt anew. */
+  private selectScore(next: Score) {
+    this.put('score_id', next.id);
+    for (const target of this.ctx.getWebSockets('player')) {
+      const t = this.attachment(target);
+      t.partId = t.pref = null;
+      t.extra = [];
+      target.serializeAttachment(t);
+    }
+    this.distribute();
+    for (const target of this.ctx.getWebSockets('player')) this.send(target, { type: 'you', you: this.info(this.attachment(target)) });
+    this.broadcast({ type: 'state', state: this.roomState() });
+    this.toConductors({ type: 'roster', players: this.roster() });
   }
 
   /** Which set of instrument samples every device plays with. */
@@ -183,6 +224,7 @@ export class OrchestraDO extends DurableObject<Env> {
   private roomState(): RoomState {
     return {
       scoreId: this.score().id,
+      uploads: this.uploads(),
       setId: this.setId(),
       lights: this.lights(),
       noFlash: this.noFlash(),
@@ -212,6 +254,63 @@ export class OrchestraDO extends DurableObject<Env> {
     this.put('token_hash', await this.hashToken(token));
     this.put('score_id', DEFAULT_SCORE_ID);
     return true;
+  }
+
+  // ---------- pieces uploaded by the conductor (the worker checks the conductor's token first) ----------
+
+  /** Keeps an uploaded piece for as long as this hall is open. */
+  async addScore(score: Score): Promise<{ id: string } | { error: string }> {
+    if (!(await this.exists()) || this.closed()) return { error: 'This concert hall is closed.' };
+    if (this.uploads().length >= MAX_UPLOADS)
+      return { error: `A concert hall holds ${MAX_UPLOADS} uploaded pieces. Remove one to add another.` };
+    const id = `${UPLOAD_PREFIX}${crypto.randomUUID().slice(0, 8)}`;
+    const json = JSON.stringify({ ...score, id });
+    if (json.length > MAX_SCORE_CHARS) return { error: 'This piece is too long to keep. Try leaving some tracks out.' };
+    this.sql.exec(
+      'INSERT INTO scores (id, meta, json, created_at) VALUES (?, ?, ?, ?)',
+      id,
+      JSON.stringify(scoreMeta({ ...score, id })),
+      json,
+      Date.now(),
+    );
+    this.uploadsCache = null;
+    this.broadcast({ type: 'state', state: this.roomState() });
+    return { id };
+  }
+
+  async removeScore(id: string): Promise<{ ok: true } | { error: string }> {
+    if (!this.uploads().some((score) => score.id === id)) return { error: 'That piece is not here any more.' };
+    const current = this.score().id === id;
+    if (current && this.playback()) return { error: 'That piece is being played. Stop it first.' };
+    this.sql.exec('DELETE FROM scores WHERE id = ?', id);
+    this.uploadsCache = null;
+    if (current) this.selectScore(getScore(DEFAULT_SCORE_ID)!);
+    else this.broadcast({ type: 'state', state: this.roomState() });
+    return { ok: true };
+  }
+
+  /**
+   * Swaps a piece for an edited version of itself. The new version gets a new id, so that every device
+   * downloads it again instead of playing the notes it already has.
+   */
+  async replaceScore(id: string, score: Score): Promise<{ id: string } | { error: string }> {
+    if (!this.uploads().some((s) => s.id === id)) return { error: 'That piece is not here any more.' };
+    const current = this.score().id === id;
+    if (current && this.playback()) return { error: 'That piece is being played. Stop it first.' };
+    const next = { ...score, id: `${UPLOAD_PREFIX}${crypto.randomUUID().slice(0, 8)}` };
+    const json = JSON.stringify(next);
+    if (json.length > MAX_SCORE_CHARS) return { error: 'This piece is too long to keep. Try leaving some tracks out.' };
+    // the edited piece keeps its place in the list
+    this.sql.exec('UPDATE scores SET id = ?, meta = ?, json = ? WHERE id = ?', next.id, JSON.stringify(scoreMeta(next)), json, id);
+    this.uploadsCache = null;
+    if (current) this.selectScore(next);
+    else this.broadcast({ type: 'state', state: this.roomState() });
+    return { id: next.id };
+  }
+
+  /** The whole piece, notes included, as players' devices download it. */
+  async getScoreJson(id: string): Promise<string | null> {
+    return this.sql.exec<{ json: string }>('SELECT json FROM scores WHERE id = ?', id).toArray()[0]?.json ?? null;
   }
 
   async checkToken(token: string): Promise<boolean> {
@@ -605,20 +704,9 @@ export class OrchestraDO extends DurableObject<Env> {
       }
 
       case 'score': {
-        const next = getScore(message.scoreId);
+        const next = this.findScore(message.scoreId);
         if (!next || this.playback()) return;
-        this.put('score_id', next.id);
-        // parts differ between scores: forget the old ones and deal the ready players out evenly
-        for (const target of this.ctx.getWebSockets('player')) {
-          const t = this.attachment(target);
-          t.partId = t.pref = null;
-          t.extra = [];
-          target.serializeAttachment(t);
-        }
-        this.distribute();
-        for (const target of this.ctx.getWebSockets('player')) this.send(target, { type: 'you', you: this.info(this.attachment(target)) });
-        this.broadcast({ type: 'state', state: this.roomState() });
-        this.toConductors({ type: 'roster', players: this.roster() });
+        this.selectScore(next);
         return;
       }
 
@@ -670,6 +758,9 @@ export class OrchestraDO extends DurableObject<Env> {
         this.delete('flash_no');
         this.put('closed', '1');
         this.sql.exec('DELETE FROM players');
+        // the conductor's uploaded pieces lived in this hall only
+        this.sql.exec('DELETE FROM scores');
+        this.uploadsCache = null;
         for (const socket of this.ctx.getWebSockets()) {
           try {
             socket.close(CLOSE_ENDED, 'Room closed');
