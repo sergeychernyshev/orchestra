@@ -1,14 +1,9 @@
-import qrcode from 'qrcode-generator';
 import { RoomState } from '../do';
 import { SCORES, SCORE_META } from '../scores';
-import { esc, layout } from './layout';
+import { esc, joinQr, layout } from './layout';
 
 export function renderDirector(roomId: string, token: string, joinUrl: string, state: RoomState): string {
-  const qr = qrcode(0, 'M');
-  qr.addData(joinUrl);
-  qr.make();
-  // the QR standard requires a quiet zone of 4 modules on every side; margin is in the same units as cellSize
-  const qrSvg = qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
+  const qrSvg = joinQr(joinUrl);
 
   return layout({
     title: `Directing ${roomId}`,
@@ -30,6 +25,7 @@ export function renderDirector(roomId: string, token: string, joinUrl: string, s
             <h2>Players join at</h2>
             <p class="join-url"><a href="${esc(joinUrl)}">${esc(joinUrl.replace(/^https?:\/\//, ''))}</a></p>
             <p class="hint">Bookmark this page: its address is your director's key to room ${esc(roomId)}.</p>
+            <p class="hint"><a href="/${esc(roomId)}/screen" target="_blank" rel="noopener">Open the big-screen view</a> to project the QR code and player count behind you.</p>
           </div>
         </section>
 

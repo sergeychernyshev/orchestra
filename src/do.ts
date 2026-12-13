@@ -23,7 +23,7 @@ export type PlayerStatus = {
 /** partId is the player's own part; extra lists parts they also cover while the room is short of players. */
 export type PlayerInfo = { id: string; name: string; partId: string | null; extra: string[]; status: PlayerStatus | null };
 
-type Role = 'director' | 'player';
+type Role = 'director' | 'player' | 'screen';
 type Attachment = {
   role: Role;
   id: string;
@@ -115,6 +115,10 @@ export class OrchestraDO extends DurableObject<Env> {
     return this.roomState();
   }
 
+  async getPlayerCount(): Promise<number> {
+    return this.joinedCount();
+  }
+
   /** Creates the room, making the bearer of this token its director. Fails if the room is taken. */
   async create(token: string): Promise<boolean> {
     if (!token || this.get('token_hash') !== null) return false;
@@ -153,7 +157,18 @@ export class OrchestraDO extends DurableObject<Env> {
     const sessionId = url.searchParams.get('sessionId') ?? '';
 
     let attachment: Attachment;
-    if (token) {
+    if (url.searchParams.get('role') === 'screen') {
+      // the big screen behind the director: read-only, shows nothing that is not public
+      attachment = {
+        role: 'screen',
+        id: `screen:${crypto.randomUUID()}`,
+        name: '',
+        partId: null,
+        extra: [],
+        joinedAt: Date.now(),
+        status: null,
+      };
+    } else if (token) {
       if (!(await this.checkToken(token))) return new Response('Invalid token', { status: 403 });
       attachment = { role: 'director', id: 'director', name: 'Director', partId: null, extra: [], joinedAt: Date.now(), status: null };
     } else {
@@ -186,8 +201,12 @@ export class OrchestraDO extends DurableObject<Env> {
       you: this.info(attachment),
       state: this.roomState(),
       ...(attachment.role === 'director' ? { players: this.roster() } : {}),
+      ...(attachment.role === 'screen' ? { count: this.joinedCount() } : {}),
     });
-    if (attachment.role === 'player') this.toDirectors({ type: 'player', player: this.info(attachment) });
+    if (attachment.role === 'player') {
+      this.toDirectors({ type: 'player', player: this.info(attachment) });
+      this.toScreens();
+    }
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -286,6 +305,15 @@ export class OrchestraDO extends DurableObject<Env> {
     }
   }
 
+  /** Players who have tapped Join (given a name), as opposed to pages that are merely open. */
+  private joinedCount(except?: WebSocket): number {
+    return this.roster(except).filter((player) => player.name).length;
+  }
+
+  private toScreens(except?: WebSocket) {
+    this.broadcast({ type: 'count', count: this.joinedCount(except) }, 'screen');
+  }
+
   private toDirectors(message: object) {
     this.broadcast(message, 'director');
   }
@@ -316,6 +344,7 @@ export class OrchestraDO extends DurableObject<Env> {
     }
 
     const a = this.attachment(ws);
+    if (a.role === 'screen') return;
     const score = this.score();
 
     if (a.role === 'player') {
@@ -325,6 +354,7 @@ export class OrchestraDO extends DurableObject<Env> {
             .trim()
             .slice(0, 40);
           this.updatePlayer(ws, a, true);
+          this.toScreens();
           return;
 
         case 'part':
@@ -442,6 +472,7 @@ export class OrchestraDO extends DurableObject<Env> {
     const successor = this.ctx.getWebSockets(`id:${a.id}`).some((other) => other !== ws && other.readyState === WebSocket.OPEN);
     if (successor) return;
     this.toDirectors({ type: 'left', id: a.id });
+    this.toScreens(ws);
     // the remaining players take over whatever this one was playing
     this.distribute({ except: ws });
   }

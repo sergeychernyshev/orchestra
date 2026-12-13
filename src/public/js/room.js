@@ -10,23 +10,25 @@ export class Room extends EventTarget {
   #retry = 0;
   #closed = false;
 
-  constructor({ roomId, token }) {
+  constructor({ roomId, token, role }) {
     super();
     const url = new URL('/websocket', location.href);
     url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     url.searchParams.set('room', roomId);
     if (token) url.searchParams.set('token', token);
+    if (role) url.searchParams.set('role', role);
     this.#url = url;
 
     // the server remembers a device by its session id, so a reconnect keeps name and part
     this.addEventListener('welcome', (e) => {
-      if (!token) localStorage.setItem(SESSION_KEY, e.detail.you.id);
+      if (!token && !role) localStorage.setItem(SESSION_KEY, e.detail.you.id);
     });
   }
 
   connect() {
     const session = localStorage.getItem(SESSION_KEY);
-    if (session && !this.#url.searchParams.has('token')) this.#url.searchParams.set('sessionId', session);
+    if (session && !this.#url.searchParams.has('token') && !this.#url.searchParams.has('role'))
+      this.#url.searchParams.set('sessionId', session);
 
     const ws = new WebSocket(this.#url);
     this.#ws = ws;
