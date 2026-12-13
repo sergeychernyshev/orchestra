@@ -1112,6 +1112,7 @@ orchestra-conductor header > * {
 
 .uploads li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -1136,8 +1137,28 @@ orchestra-conductor header > * {
   color: var(--muted);
 }
 
-.uploads button {
+.uploads div {
+  display: flex;
   flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.uploads button,
+.uploads a.button {
   min-height: 2.25rem;
   padding: 0.3rem 0.8rem;
+}
+
+/* the download link sits between two buttons and looks like them */
+.uploads a.button {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--wood);
+  border-radius: 0.5rem;
+  background: var(--wood-deep);
+  color: inherit;
+  font-weight: 600;
+  text-decoration: none;
 }

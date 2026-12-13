@@ -130,7 +130,21 @@ file, 32 parts per piece, 12 pieces per hall.
 - `POST /ABC-123/conduct/<token>/scores?preview=1` — form field `file`; answers with the preview, keeps nothing.
 - `POST /ABC-123/conduct/<token>/scores` — `file`, plus optional `title`, `composer`, `instruments` (JSON, track
   number to instrument id) and `drop` (JSON list of track numbers); answers `{ "id": "u-…" }`.
+- `GET /ABC-123/conduct/<token>/scores/<id>` — the same preview, for a piece already in the hall.
+- `PUT /ABC-123/conduct/<token>/scores/<id>` — `title`, `composer`, `instruments` and `drop` as above, numbered by
+  the piece's parts; answers with the piece's new id. Not while that piece is playing.
 - `DELETE /ABC-123/conduct/<token>/scores/<id>` — not while that piece is playing.
+
+A piece in the hall can be edited from the same list ("Edit"): its title, composer, the instrument of each part,
+and which parts play. A part that is unticked there is taken out for good. An edited piece gets a new id, so every
+device downloads it again.
+
+To keep a piece beyond the hall, the conductor downloads it ("Download", or `/ABC-123/scores/<id>.json?download`).
+That file is the converted score, instruments and all, and can be added to any other hall through the same file
+field and the same `POST`: a file that starts with `{` is read as a saved piece, not as MIDI. Nothing in such a
+file is trusted. Every field is checked, the notes against the score notation, and a file that does not pass is
+refused. The score files in `src/public/scores` and the importer's output are in the same format, so they can be
+uploaded too. A saved piece may be up to 1.6 MB.
 
 In the code a concert hall is still called a room (`roomId`, `RoomState`).
 

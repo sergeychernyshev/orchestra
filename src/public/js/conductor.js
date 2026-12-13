@@ -260,7 +260,7 @@ class OrchestraConductor extends HTMLElement {
 
     calibrateAll.addEventListener('click', () => calibrate([...players.keys()]));
 
-    // ---------- the conductor's own pieces: MIDI files uploaded to this hall ----------
+    // ---------- the conductor's own pieces: MIDI files and saved pieces brought into this hall ----------
 
     const uploadsUrl = `/${data.roomId}/conduct/${data.token}/scores`;
     const fileInput = $('[data-upload-file]');
@@ -268,7 +268,9 @@ class OrchestraConductor extends HTMLElement {
     const trackRows = $('[data-upload-tracks]');
     const uploadStatus = $('[data-upload-status]');
     const uploadList = $('[data-uploads]');
-    let midiFile = null;
+    // what the review form is showing: a file not added yet, or a piece of this hall being edited
+    let reviewing = null;
+    const addButton = review.querySelector('button.primary');
 
     const say = (text, tone = '') => {
       uploadStatus.textContent = text;
@@ -288,7 +290,7 @@ class OrchestraConductor extends HTMLElement {
     };
     const minutes = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
     const closeReview = () => {
-      midiFile = null;
+      reviewing = null;
       fileInput.value = '';
       review.hidden = true;
       trackRows.replaceChildren();
@@ -303,37 +305,7 @@ class OrchestraConductor extends HTMLElement {
       try {
         const body = new FormData();
         body.set('file', file);
-        const preview = await api(`${uploadsUrl}?preview=1`, { method: 'POST', body });
-        midiFile = file;
-        review.elements.title.value = preview.title;
-        review.elements.composer.value = preview.composer;
-        $('[data-upload-summary]').textContent =
-          `${preview.bars} bars at ${preview.bpm} bpm, about ${minutes(preview.durationMs)}. Choose who plays each track.`;
-        trackRows.replaceChildren(
-          ...preview.tracks.map((track) => {
-            const play = el('input', { type: 'checkbox', checked: true, name: 'play', value: String(track.number) });
-            play.setAttribute('aria-label', `Play ${track.name}`);
-            const instrument = el(
-              'select',
-              { name: `instrument-${track.number}` },
-              ...data.instruments.map((i) => el('option', { value: i.id, selected: i.id === track.instrument }, i.name)),
-            );
-            instrument.setAttribute('aria-label', `Instrument for ${track.name}`);
-            return el(
-              'tr',
-              {},
-              el('td', {}, play),
-              el('td', { className: 'name', title: track.name }, track.name),
-              el('td', {}, instrument),
-              el('td', { className: 'num' }, String(track.notes)),
-              el('td', {}, track.range),
-            );
-          }),
-        );
-        const warnings = $('[data-upload-warnings]');
-        warnings.replaceChildren(...preview.warnings.map((text) => el('li', {}, text)));
-        warnings.hidden = preview.warnings.length === 0;
-        review.hidden = false;
+        showReview(await api(`${uploadsUrl}?preview=1`, { method: 'POST', body }), { file });
         say('');
       } catch (err) {
         fileInput.value = '';
@@ -341,32 +313,74 @@ class OrchestraConductor extends HTMLElement {
       }
     });
 
+    const showReview = (preview, source) => {
+      reviewing = source;
+      addButton.textContent = source.id ? 'Save changes' : 'Add to this concert hall';
+      review.elements.title.value = preview.title;
+      review.elements.composer.value = preview.composer;
+      $('[data-upload-summary]').textContent =
+        `${preview.bars} bars at ${preview.bpm} bpm, about ${minutes(preview.durationMs)}. Choose who plays each track.` +
+        (source.id ? ' A track you untick is taken out of the piece for good.' : '');
+      trackRows.replaceChildren(
+        ...preview.tracks.map((track) => {
+          const play = el('input', { type: 'checkbox', checked: true, name: 'play', value: String(track.number) });
+          play.setAttribute('aria-label', `Play ${track.name}`);
+          const instrument = el(
+            'select',
+            { name: `instrument-${track.number}` },
+            ...data.instruments.map((i) => el('option', { value: i.id, selected: i.id === track.instrument }, i.name)),
+          );
+          instrument.setAttribute('aria-label', `Instrument for ${track.name}`);
+          return el(
+            'tr',
+            {},
+            el('td', {}, play),
+            el('td', { className: 'name', title: track.name }, track.name),
+            el('td', {}, instrument),
+            el('td', { className: 'num' }, String(track.notes)),
+            el('td', {}, track.range),
+          );
+        }),
+      );
+      const warnings = $('[data-upload-warnings]');
+      warnings.replaceChildren(...preview.warnings.map((text) => el('li', {}, text)));
+      warnings.hidden = preview.warnings.length === 0;
+      review.hidden = false;
+      review.scrollIntoView({ block: 'nearest' });
+    };
+
     review.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (!midiFile) return;
+      if (!reviewing) return;
+      const editing = reviewing.id;
       const fields = new FormData(review);
       const played = fields.getAll('play').map(Number);
       const numbers = [...trackRows.querySelectorAll('input[name="play"]')].map((box) => Number(box.value));
       const body = new FormData();
-      body.set('file', midiFile);
+      if (!editing) body.set('file', reviewing.file);
       body.set('title', fields.get('title'));
       body.set('composer', fields.get('composer'));
       body.set('drop', JSON.stringify(numbers.filter((n) => !played.includes(n))));
       body.set('instruments', JSON.stringify(Object.fromEntries(numbers.map((n) => [n, fields.get(`instrument-${n}`)]))));
-      const button = review.querySelector('button.primary');
-      button.disabled = true;
-      say('Adding…');
+      addButton.disabled = true;
+      say(editing ? 'Saving…' : 'Adding…');
       try {
-        const { id } = await api(uploadsUrl, { method: 'POST', body });
         const title = fields.get('title');
-        closeReview();
-        // put it on the stands straight away, unless something is being played
-        if (!state.playback) room.send({ type: 'score', scoreId: id });
-        say(`“${title}” is in the Score menu${state.playback ? '' : ' and selected'}.`, 'good');
+        if (editing) {
+          await api(`${uploadsUrl}/${editing}`, { method: 'PUT', body });
+          closeReview();
+          say(`“${title}” has been changed.`, 'good');
+        } else {
+          const { id } = await api(uploadsUrl, { method: 'POST', body });
+          closeReview();
+          // put it on the stands straight away, unless something is being played
+          if (!state.playback) room.send({ type: 'score', scoreId: id });
+          say(`“${title}” is in the Score menu${state.playback ? '' : ' and selected'}.`, 'good');
+        }
       } catch (err) {
         say(err.message, 'poor');
       } finally {
-        button.disabled = false;
+        addButton.disabled = false;
       }
     });
     $('[data-upload-cancel]').addEventListener('click', () => {
@@ -375,9 +389,22 @@ class OrchestraConductor extends HTMLElement {
     });
 
     uploadList.addEventListener('click', async (event) => {
+      const edit = event.target.closest('button[data-edit]');
+      if (edit) {
+        closeReview();
+        try {
+          showReview(await api(`${uploadsUrl}/${edit.dataset.edit}`), { id: edit.dataset.edit });
+          say('');
+        } catch (err) {
+          say(err.message, 'poor');
+        }
+        return;
+      }
       const button = event.target.closest('button[data-remove]');
       if (!button) return;
       button.disabled = true;
+      // a piece that is going away cannot stay open in the review
+      if (reviewing?.id === button.dataset.remove) closeReview();
       try {
         await api(`${uploadsUrl}/${button.dataset.remove}`, { method: 'DELETE' });
         say('');
@@ -402,7 +429,13 @@ class OrchestraConductor extends HTMLElement {
           remove.dataset.remove = s.id;
           remove.setAttribute('aria-label', `Remove ${s.title}`);
           const about = [s.composer, `${s.parts.length} part${s.parts.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
-          return el('li', {}, el('span', {}, el('strong', {}, s.title), el('small', {}, about)), remove);
+          const edit = el('button', { type: 'button' }, 'Edit');
+          edit.dataset.edit = s.id;
+          edit.setAttribute('aria-label', `Edit ${s.title}`);
+          // saved to the conductor's own device, to be brought into another hall later
+          const save = el('a', { className: 'button', href: `/${data.roomId}/scores/${s.id}.json?download`, download: '' }, 'Download');
+          save.setAttribute('aria-label', `Download ${s.title}`);
+          return el('li', {}, el('span', {}, el('strong', {}, s.title), el('small', {}, about)), el('div', {}, edit, save, remove));
         }),
       );
       uploadList.hidden = state.uploads.length === 0;

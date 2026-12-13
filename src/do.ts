@@ -289,6 +289,25 @@ export class OrchestraDO extends DurableObject<Env> {
     return { ok: true };
   }
 
+  /**
+   * Swaps a piece for an edited version of itself. The new version gets a new id, so that every device
+   * downloads it again instead of playing the notes it already has.
+   */
+  async replaceScore(id: string, score: Score): Promise<{ id: string } | { error: string }> {
+    if (!this.uploads().some((s) => s.id === id)) return { error: 'That piece is not here any more.' };
+    const current = this.score().id === id;
+    if (current && this.playback()) return { error: 'That piece is being played. Stop it first.' };
+    const next = { ...score, id: `${UPLOAD_PREFIX}${crypto.randomUUID().slice(0, 8)}` };
+    const json = JSON.stringify(next);
+    if (json.length > MAX_SCORE_CHARS) return { error: 'This piece is too long to keep. Try leaving some tracks out.' };
+    // the edited piece keeps its place in the list
+    this.sql.exec('UPDATE scores SET id = ?, meta = ?, json = ? WHERE id = ?', next.id, JSON.stringify(scoreMeta(next)), json, id);
+    this.uploadsCache = null;
+    if (current) this.selectScore(next);
+    else this.broadcast({ type: 'state', state: this.roomState() });
+    return { id: next.id };
+  }
+
   /** The whole piece, notes included, as players' devices download it. */
   async getScoreJson(id: string): Promise<string | null> {
     return this.sql.exec<{ json: string }>('SELECT json FROM scores WHERE id = ?', id).toArray()[0]?.json ?? null;

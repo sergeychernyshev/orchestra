@@ -100,9 +100,9 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
 
         <section class="card upload">
           <h2>Your own music</h2>
-          <p class="hint">Add a piece from a MIDI file. It stays in this concert hall only and is deleted when the hall closes.</p>
-          <label for="midi">MIDI file (.mid)</label>
-          <input id="midi" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" data-upload-file />
+          <p class="hint">Add a piece from a MIDI file. It stays in this concert hall only and is deleted when the hall closes. To use it again, download it once it is set up and add that file to your next hall.</p>
+          <label for="midi">MIDI file (.mid) or a downloaded piece (.json)</label>
+          <input id="midi" type="file" accept=".mid,.midi,.json,audio/midi,audio/x-midi,application/json" data-upload-file />
           <p class="hint" data-upload-status role="status" hidden></p>
           <form data-upload-review hidden>
             <div class="upload-fields">

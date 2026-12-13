@@ -1,6 +1,6 @@
 import { cleanName, OrchestraDO } from './do';
 import { findScore, UPLOAD_PREFIX } from './scores';
-import { convertUpload } from './upload';
+import { convertUpload, reviseUpload } from './upload';
 import { serveSet } from './sets';
 import { renderLanding } from './templates/landing';
 import { renderPlayer } from './templates/player';
@@ -129,10 +129,18 @@ export default {
       if (parts.length === 3 && parts[1] === 'scores' && parts[2].startsWith(UPLOAD_PREFIX) && parts[2].endsWith('.json')) {
         const score = await stub.getScoreJson(parts[2].slice(0, -'.json'.length));
         if (score === null) return new Response('No such piece', { status: 404 });
-        return new Response(score, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+        const headers = new Headers({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        // ?download: the conductor is saving the piece to bring it into another hall later
+        if (url.searchParams.has('download')) {
+          const title = String((JSON.parse(score) as { title?: unknown }).title ?? '');
+          const name = `${title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'piece'}.orchestra.json`;
+          const plain = name.replace(/[^\x20-\x7e]+/g, '_');
+          headers.set('Content-Disposition', `attachment; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(name)}`);
+        }
+        return new Response(score, { headers });
       }
 
-      // The conductor's pieces: POST a MIDI file to see what is in it (preview=1) or to add it to the hall;
+      // The conductor's pieces: POST a MIDI file or a saved piece to see what is in it (preview=1) or to add it to the hall;
       // DELETE to take one out again.
       if (parts.length >= 4 && parts[1] === 'conduct' && parts[3] === 'scores') {
         if (!(await stub.checkToken(parts[2]))) return json({ error: 'Invalid conductor link' }, 403);
@@ -142,6 +150,16 @@ export default {
           if (url.searchParams.get('preview') === '1') return json(result.preview);
           const added = await stub.addScore(result.score);
           return 'error' in added ? json(added, 409) : json(added, 201);
+        }
+        // one piece: GET shows it as the review does, PUT changes its title, instruments or which parts play
+        if (parts.length === 5 && (request.method === 'GET' || request.method === 'PUT')) {
+          const stored = await stub.getScoreJson(parts[4]);
+          if (stored === null) return json({ error: 'That piece is not here any more.' }, 404);
+          const result = await reviseUpload(stored, request.method === 'PUT' ? request : null);
+          if ('error' in result) return json({ error: result.error }, result.status);
+          if (request.method === 'GET') return json(result.preview);
+          const replaced = await stub.replaceScore(parts[4], result.score);
+          return 'error' in replaced ? json(replaced, 409) : json(replaced);
         }
         if (parts.length === 5 && request.method === 'DELETE') {
           const removed = await stub.removeScore(parts[4]);
