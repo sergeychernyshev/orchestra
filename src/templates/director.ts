@@ -7,6 +7,8 @@ export function renderDirector(roomId: string, token: string, joinUrl: string, s
   const qr = qrcode(0, 'M');
   qr.addData(joinUrl);
   qr.make();
+  // the QR standard requires a quiet zone of 4 modules on every side; margin is in the same units as cellSize
+  const qrSvg = qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
 
   return layout({
     title: `Directing ${roomId}`,
@@ -23,7 +25,7 @@ export function renderDirector(roomId: string, token: string, joinUrl: string, s
 
       <main>
         <section class="card invite">
-          <div class="qr" role="img" aria-label="QR code to join the room">${qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div>
+          <div class="qr" role="img" aria-label="QR code to join the room">${qrSvg}</div>
           <div>
             <h2>Players join at</h2>
             <p class="join-url"><a href="${esc(joinUrl)}">${esc(joinUrl.replace(/^https?:\/\//, ''))}</a></p>
