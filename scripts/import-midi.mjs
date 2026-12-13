@@ -21,7 +21,7 @@ import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const INSTRUMENTS = Object.keys(JSON.parse(readFileSync(join(root, 'src/public/instruments.json'), 'utf8')));
+const INSTRUMENTS = Object.keys(JSON.parse(readFileSync(join(root, 'src/instrument-catalog.json'), 'utf8')));
 
 // ---------- reading the file ----------
 
@@ -102,17 +102,33 @@ export function parseMidi(bytes) {
 
 const GM_FAMILIES = ['Piano', 'Tuned percussion', 'Organ', 'Guitar', 'Bass', 'Strings', 'Ensemble', 'Brass', 'Reed', 'Pipe'];
 
-/** The closest of our instruments to a General MIDI program, given how high the part sits. */
+/** The closest of our instruments to a General MIDI program (0-based), given how high the part sits. */
 function instrumentFor(program, medianPitch) {
-  const low = medianPitch < 55;
-  if (program === 47 || (program >= 112 && program <= 119)) return 'timpani';
-  if (program === 40 || program === 41) return 'violin';
-  if (program === 42 || program === 43) return 'cello';
-  if (program < 16 || (program >= 24 && program < 32) || program === 45 || program === 46 || (program >= 104 && program < 112))
-    return low ? 'cello' : 'marimba'; // struck and plucked: keyboards, mallets, guitar, harp
-  if (program >= 32 && program < 40) return 'cello';
-  if (program >= 56 && program < 80) return low ? 'cello' : 'flute'; // brass, reeds, pipes
-  return low ? 'cello' : 'violin';
+  const strings = medianPitch < 48 ? 'contrabass' : medianPitch < 57 ? 'cello' : medianPitch < 65 ? 'viola' : 'violin';
+  if (program < 8) return 'piano';
+  if (program < 16) return 'marimba'; // celesta, glockenspiel, vibraphone, xylophone…
+  if (program < 24) return medianPitch < 55 ? 'bassoon' : 'clarinet'; // organs and accordions
+  if (program < 32) return 'harp'; // guitars
+  if (program < 40) return 'contrabass'; // basses
+  if (program === 40) return 'violin';
+  if (program === 41) return 'viola';
+  if (program === 42) return 'cello';
+  if (program === 43) return 'contrabass';
+  if (program === 45 || program === 46) return 'harp'; // pizzicato strings, harp
+  if (program === 47) return 'timpani';
+  if (program < 56) return strings; // tremolo strings, string ensembles, choirs
+  if (program === 56 || program === 59) return 'trumpet';
+  if (program === 57) return 'trombone';
+  if (program === 58) return 'tuba';
+  if (program === 60) return 'horn';
+  if (program < 64) return medianPitch < 55 ? 'trombone' : 'trumpet'; // brass sections
+  if (program < 68) return medianPitch < 55 ? 'bassoon' : 'clarinet'; // saxophones
+  if (program === 68 || program === 69) return 'oboe';
+  if (program === 70) return 'bassoon';
+  if (program === 71) return 'clarinet';
+  if (program < 80) return 'flute'; // piccolo, flute, recorder, whistles
+  if (program >= 112 && program < 120) return 'timpani'; // drums
+  return strings;
 }
 
 // ---------- building the score ----------

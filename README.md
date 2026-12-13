@@ -82,11 +82,33 @@ Scores are JSON files in `src/public/scores/`, one string of notes per part:
 `PITCH[:BEATS]` (one beat by default), `r` for a rest, `+` for chords, `|` is a bar line for the reader. Every part
 must add up to `bars × beatsPerBar` beats. To add a score, add the file and list it in `src/scores.ts`.
 
+## Importing a MIDI file
+
+```bash
+npm run import-midi -- path/to/piece.mid --title "Canon in D" --composer "Johann Pachelbel"
+```
+
+writes `src/public/scores/<id>.json` and registers it in `src/scores.ts`. Add `--dry-run` to see what the file
+contains first: one line per part with the instrument chosen for it. Other options (`--id`, `--bpm`, `--grid`,
+`--instrument 2=cello`, `--drop 5`) are described at the top of `scripts/import-midi.mjs`.
+
+Each track and channel of the file becomes a part, played by the closest of the sixteen instruments in
+`src/instrument-catalog.json` (woodwinds, brass, strings, piano, harp, marimba, timpani). Notes are snapped to
+sixteenths, or to twelfths of a beat when the piece has triplets. A part whose notes overlap is written as several
+lines of notation (an array). Not carried over: tempo changes (the first tempo is used throughout), dynamics, and
+the percussion channel.
+
+A composition being in the public domain does not make every MIDI file of it free to use: check the licence of the
+file itself, and credit it where the licence asks for that.
+
 ## Instrument sets
 
 The conductor picks which set of sounds the orchestra plays with ("Instruments" on the conductor page). Changing it
 tells every device to download the new set; each one shows as not ready until it has, and its parts are covered by
 the others in the meantime. The choice cannot be changed while a piece is playing.
+
+The instruments a score can use are listed in `src/instrument-catalog.json`. The sound font sets have a sound for
+each; the synthesised set has five and lends the closest one to the rest.
 
 An instrument is a handful of samples at known pitches; a note uses the nearest sample, re-pitched. Devices skip the
 silence at the start of each sample and (for the recorded sets) even out their volume after decoding.

@@ -1,6 +1,8 @@
 // Instrument icons, drawn on a 48×48 grid with the current text colour. The sprite is inlined once per page
 // and each icon is then referenced with <svg class="icon"><use href="#i-violin" /></svg>.
 
+import catalog from '../instrument-catalog.json';
+
 const SYMBOLS: Record<string, string> = {
   flute: `
     <g transform="rotate(-38 24 24)">
@@ -34,12 +36,36 @@ const SYMBOLS: Record<string, string> = {
     <path d="M15 36.500 11 46M33 36.500 37 46M24 39v7M13 24v6M24 25v7M35 24v6" />
     <path d="M15 9 5 2M33 9l10-7" />
     <circle cx="16.500" cy="10.500" r="2.600" fill="currentColor" /><circle cx="31.500" cy="10.500" r="2.600" fill="currentColor" />`,
+  piano: `
+    <rect x="4" y="10" width="40" height="28" rx="2.500" />
+    <path d="M12 10v28M20 10v28M28 10v28M36 10v28" />
+    <g fill="currentColor"><rect x="9.500" y="10" width="5" height="16" rx="1" /><rect x="17.500" y="10" width="5" height="16" rx="1" />
+    <rect x="33.500" y="10" width="5" height="16" rx="1" /></g>`,
+  trumpet: `
+    <path d="M3 22h23" />
+    <path d="M26 22c7 0 11-3 16-9v18c-5-6-9-9-16-9z" />
+    <rect x="10" y="22" width="14" height="10" rx="5" />
+    <path d="M13 22v-7M17 22v-7M21 22v-7M11.500 15h3M15.500 15h3M19.500 15h3" />
+    <path d="M3 19.500v5" />`,
+  clarinet: `
+    <g transform="rotate(-52 24 24)">
+      <path d="M2 21.500h6l2-1h27c3 0 7-3 9-4v15c-2-1-6-4-9-4H10l-2-1H2z" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="15" cy="24" r="1.600" /><circle cx="20.500" cy="24" r="1.600" /><circle cx="26" cy="24" r="1.600" />
+        <circle cx="31.500" cy="24" r="1.600" />
+      </g>
+    </g>`,
+  harp: `
+    <path d="M12 44V8c0-3 3-4.500 5-3 4 3 6 9 13 9 4 0 7-2 9-4" />
+    <path d="M39 10c0 14-10 28-27 34" />
+    <path d="M17 9v32M22 12.500v26M27 14v21M32 14v15.500M36 13v9" />
+    <path d="M8 44h9" />`,
 };
 
-/** Hidden sprite holding every instrument icon; include once per page. */
+/** Hidden sprite holding an icon for every instrument (relatives share a drawing); include once per page. */
 export function iconSprite(): string {
-  const symbols = Object.entries(SYMBOLS)
-    .map(([id, body]) => `<symbol id="i-${id}" viewBox="0 0 48 48">${body}</symbol>`)
+  const symbols = Object.entries(catalog)
+    .map(([id, { icon }]) => `<symbol id="i-${id}" viewBox="0 0 48 48">${SYMBOLS[icon]}</symbol>`)
     .join('');
   return `<svg class="sprite" aria-hidden="true">${symbols}</svg>`;
 }
