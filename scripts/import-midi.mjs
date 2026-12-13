@@ -19,14 +19,22 @@
 // The score is written to src/public/scores/<id>.json and registered in src/scores.ts.
 //
 // What carries over: every pitched note of every track, its start and length (snapped to the grid), tempo
-// changes and the first time signature. What does not: dynamics, pedalling, and the percussion channel.
+// changes and the first time signature. What does not: dynamics, pedalling, and drums other than the bass drum, snare, cymbals and triangle.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tempoMap } from '../src/public/js/tempo.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const INSTRUMENTS = Object.keys(JSON.parse(readFileSync(join(root, 'src/instrument-catalog.json'), 'utf8')));
+const PERCUSSION = JSON.parse(readFileSync(join(root, 'src/percussion-catalog.json'), 'utf8'));
+const INSTRUMENTS = [
+  ...Object.keys(JSON.parse(readFileSync(join(root, 'src/instrument-catalog.json'), 'utf8'))),
+  ...Object.keys(PERCUSSION),
+];
+// General MIDI drum note -> the percussion instrument that plays it
+const DRUM_NOTES = new Map(Object.entries(PERCUSSION).flatMap(([id, { gmNotes }]) => gmNotes.map((note) => [note, id])));
+// what an unpitched hit is written as in a score: the pitch is ignored when it is played
+export const HIT = 60;
 
 // ---------- reading the file ----------
 
@@ -139,14 +147,14 @@ function instrumentFor(program, medianPitch) {
 // ---------- building the score ----------
 
 const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-const pitchName = (midi) => `${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
+export const pitchName = (midi) => `${NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
 const length = (beats) => (beats === 1 ? '' : `:${String(Math.round(beats * 1e4) / 1e4).replace(/^0\./, '.')}`);
 
 /**
  * Lays notes out as as few voices as possible. Our notation is a line of notes and chords, one after another,
  * so notes that overlap (a held bass under a moving tune, say) have to go into separate lines.
  */
-function toVoices(notes) {
+export function toVoices(notes) {
   // notes that start and end together are one chord
   const chords = new Map();
   for (const note of notes) {
@@ -165,7 +173,7 @@ function toVoices(notes) {
 }
 
 /** One voice as notation, in steps of 1/grid beat, with bar lines and rests filled in up to totalSteps. */
-function notate(voice, grid, stepsPerBar, totalSteps) {
+export function notate(voice, grid, stepsPerBar, totalSteps) {
   const tokens = [];
   let at = 0;
   const emit = (what, from, to) => {
@@ -221,7 +229,16 @@ export function midiToScore(bytes, options = {}) {
       if (event.program !== undefined) programs.set(event.channel, event.program);
       if (event.on === undefined && event.off === undefined) continue;
       if (event.channel === 9) {
-        if (event.on !== undefined) percussion++;
+        // the drum channel: each note number is a different drum, and how long the key is held means nothing
+        if (event.on === undefined) continue;
+        const drum = DRUM_NOTES.get(event.on);
+        if (!drum) {
+          percussion++;
+          continue;
+        }
+        if (!groups.has(drum)) groups.set(drum, { name: PERCUSSION[drum].name, program: 0, percussion: drum, notes: [] });
+        const start = event.tick / division;
+        groups.get(drum).notes.push({ midi: HIT, start, end: start });
         continue;
       }
       const key = `${trackIndex}:${event.channel}`;
@@ -238,7 +255,8 @@ export function midiToScore(bytes, options = {}) {
       }
     }
   });
-  if (percussion) warnings.push(`${percussion} hits on the percussion channel were left out (there is no drum kit instrument).`);
+  if (percussion)
+    warnings.push(`${percussion} hits on the percussion channel were left out (only ${Object.keys(PERCUSSION).join(', ')} are available).`);
 
   let parts = [...groups.values()].filter((g) => g.notes.length > 0);
   if (parts.length === 0) throw new Error('The file contains no notes');
@@ -278,12 +296,13 @@ export function midiToScore(bytes, options = {}) {
   }
   if (tempo.length > 0 && tempo[0].beat > 0) tempo.unshift({ beat: 0, bpm: tempo[0].bpm });
 
+  const raw = parts;
   const used = new Map();
   const summary = [];
   parts = parts.map((part, index) => {
     const number = index + 1;
     const pitches = part.notes.map((n) => n.midi).sort((a, b) => a - b);
-    const instrument = options.instruments?.[number] ?? instrumentFor(part.program, pitches[pitches.length >> 1]);
+    const instrument = options.instruments?.[number] ?? part.percussion ?? instrumentFor(part.program, pitches[pitches.length >> 1]);
     if (!INSTRUMENTS.includes(instrument)) throw new Error(`Unknown instrument "${instrument}". Available: ${INSTRUMENTS.join(', ')}`);
     const voices = toVoices(part.notes);
     const baseName =
@@ -319,7 +338,7 @@ export function midiToScore(bytes, options = {}) {
     parts: parts.filter(Boolean),
   };
   if (score.parts.length === 0) throw new Error('Every part was dropped');
-  return { score, summary, warnings, grid };
+  return { score, summary, warnings, grid, stepsPerBar, raw: raw.map((part) => ({ name: part.name, notes: part.notes })) };
 }
 
 // ---------- command line ----------

@@ -76,6 +76,7 @@ export function renderParts(container, score, { primary = null, extra = [], enab
         button.type = 'button';
         button.className = 'part';
         button.dataset.part = part.id;
+        button.title = part.name;
         const icon = document.createElementNS(SVG, 'svg');
         icon.setAttribute('class', 'icon');
         icon.setAttribute('aria-hidden', 'true');

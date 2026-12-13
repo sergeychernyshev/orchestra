@@ -1,8 +1,9 @@
 import builtin from './public/instruments.json';
 import catalog from './instrument-catalog.json';
+import percussionCatalog from './percussion-catalog.json';
 
 export type Sample = { midi: number; url: string };
-export type Instrument = { name: string; sustain: boolean; gain: number; normalize?: boolean; samples: Sample[] };
+export type Instrument = { name: string; sustain: boolean; gain: number; normalize?: boolean; unpitched?: boolean; samples: Sample[] };
 export type Instruments = Record<string, Instrument>;
 
 /** A sample file as it is fetched from its publisher the first time anybody asks for it. */
@@ -50,13 +51,30 @@ function soundfont(id: string, folder: string): Instruments {
     // the rendered notes are quiet and uneven; devices bring each one to the same level after decoding
     instruments[instrument] = { ...rest, normalize: true, samples };
   }
+  return { ...instruments, ...percussion() };
+}
+
+/**
+ * Unpitched percussion: one recording each, from the VSCO 2 Community Edition orchestra (public domain, CC0;
+ * github.com/sgossner/VSCO-2-CE). The same recordings serve every set, the synthesised one included.
+ */
+function percussion(): Instruments {
+  const instruments: Instruments = {};
+  for (const [instrument, { name, gain, source }] of Object.entries(percussionCatalog)) {
+    const key = `sets/vsco/${instrument}/60.wav`;
+    upstreams.set(key, {
+      url: `https://raw.githubusercontent.com/sgossner/VSCO-2-CE/master/${source.split('/').map(encodeURIComponent).join('/')}`,
+    });
+    instruments[instrument] = { name, gain, sustain: false, normalize: true, unpitched: true, samples: [{ midi: 60, url: `/${key}` }] };
+  }
   return instruments;
 }
 
 /** The built-in set only has five real sounds; every other instrument borrows the closest of them. */
 function synthesised(): Instruments {
   const sounds: Instruments = builtin;
-  return Object.fromEntries(Object.entries(CATALOG).map(([id, { name, fallback }]) => [id, { ...sounds[fallback], name }]));
+  const borrowed = Object.fromEntries(Object.entries(CATALOG).map(([id, { name, fallback }]) => [id, { ...sounds[fallback], name }]));
+  return { ...borrowed, ...percussion() };
 }
 
 export const SETS: InstrumentSet[] = [
@@ -119,7 +137,7 @@ export async function serveSet(request: Request, env: Env, ctx: ExecutionContext
   const cached = await caches.default.match(cacheKey);
   if (cached) return cached;
 
-  const headers = { 'Content-Type': 'audio/mpeg', 'Cache-Control': IMMUTABLE };
+  const headers = { 'Content-Type': key.endsWith('.wav') ? 'audio/wav' : 'audio/mpeg', 'Cache-Control': IMMUTABLE };
   let body: ArrayBuffer;
   const stored = await env.SAMPLES.get(key);
   if (stored) {

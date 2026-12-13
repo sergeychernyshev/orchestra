@@ -2,6 +2,7 @@
 // and each icon is then referenced with <svg class="icon"><use href="#i-violin" /></svg>.
 
 import catalog from '../instrument-catalog.json';
+import percussionCatalog from '../percussion-catalog.json';
 
 const SYMBOLS: Record<string, string> = {
   flute: `
@@ -36,6 +37,20 @@ const SYMBOLS: Record<string, string> = {
     <path d="M15 36.500 11 46M33 36.500 37 46M24 39v7M13 24v6M24 25v7M35 24v6" />
     <path d="M15 9 5 2M33 9l10-7" />
     <circle cx="16.500" cy="10.500" r="2.600" fill="currentColor" /><circle cx="31.500" cy="10.500" r="2.600" fill="currentColor" />`,
+  drum: `
+    <ellipse cx="24" cy="15" rx="17" ry="6" />
+    <path d="M7 15v18c0 3.300 7.600 6 17 6s17-2.700 17-6V15" />
+    <path d="M7 24c0 3.300 7.600 6 17 6s17-2.700 17-6" opacity=".5" />
+    <path d="M15 4 26 13M35 3 27 12" />`,
+  cymbals: `
+    <ellipse cx="24" cy="17" rx="20" ry="5" transform="rotate(-10 24 17)" />
+    <ellipse cx="24" cy="32" rx="20" ry="5" transform="rotate(10 24 32)" />
+    <path d="M24 13.500V8M24 35.500V41" />
+    <circle cx="24" cy="6.500" r="1.800" fill="currentColor" /><circle cx="24" cy="42.500" r="1.800" fill="currentColor" />`,
+  triangle: `
+    <path d="M24 6 6 40h30" />
+    <path d="M24 6l15.500 29" />
+    <path d="M24 6V1M31 22l12-9" />`,
   piano: `
     <rect x="4" y="10" width="40" height="28" rx="2.500" />
     <path d="M12 10v28M20 10v28M28 10v28M36 10v28" />
@@ -64,7 +79,7 @@ const SYMBOLS: Record<string, string> = {
 
 /** Hidden sprite holding an icon for every instrument (relatives share a drawing); include once per page. */
 export function iconSprite(): string {
-  const symbols = Object.entries(catalog)
+  const symbols = Object.entries({ ...catalog, ...percussionCatalog })
     .map(([id, { icon }]) => `<symbol id="i-${id}" viewBox="0 0 48 48">${SYMBOLS[icon]}</symbol>`)
     .join('');
   return `<svg class="sprite" aria-hidden="true">${symbols}</svg>`;

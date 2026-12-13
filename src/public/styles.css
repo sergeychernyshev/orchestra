@@ -258,18 +258,29 @@ form[data-join] {
 
 .parts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr));
   gap: 0.5rem;
 }
 
 .part {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 0.1rem;
   padding: 0.6rem 0.25rem;
   background: var(--surface);
   border-color: var(--border);
   line-height: 1.2;
+}
+
+/* a long name is cut with an ellipsis rather than spilling out of its tile */
+.part span,
+.part small {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .part small {
@@ -304,10 +315,15 @@ form[data-join] {
 
 .parts.compact {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.25rem;
+  /* eight to a row, so a full orchestra takes two rows */
+  width: calc(8 * 2.375rem + 7 * 0.25rem);
+  max-width: 100%;
 }
 
 .parts.compact .part {
+  flex: none;
   min-height: 0;
   padding: 0.25rem;
 }

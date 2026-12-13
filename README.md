@@ -109,7 +109,9 @@ contains first: one line per part with the instrument chosen for it. Other optio
 Each track and channel of the file becomes a part, played by the closest of the sixteen instruments in
 `src/instrument-catalog.json` (woodwinds, brass, strings, piano, harp, marimba, timpani). Notes are snapped to
 sixteenths, or to a finer step when the piece needs it. A part whose notes overlap is written as several lines of
-notation (an array). Tempo changes in the file are kept. Not carried over: dynamics and the percussion channel.
+notation (an array). Tempo changes in the file are kept. From the
+percussion channel the bass drum, snare drum, cymbals and triangle are imported, each as a part of its own; other
+drums are left out, as are dynamics.
 
 A composition being in the public domain does not make every MIDI file of it free to use: check the licence of the
 file itself, and credit it where the licence asks for that.
@@ -122,6 +124,18 @@ the others in the meantime. The choice cannot be changed while a piece is playin
 
 The instruments a score can use are listed in `src/instrument-catalog.json`. The sound font sets have a sound for
 each; the synthesised set has five and lends the closest one to the rest.
+
+Unpitched percussion (bass drum, snare drum, cymbals, triangle) is listed in `src/percussion-catalog.json`. Each is
+one recording from the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) orchestra (public domain,
+CC0), mirrored into the same bucket and used by every set. In a score a stroke is written as any pitch (`C4` by
+convention); the pitch is ignored.
+
+## The orchestral Mountain King
+
+`src/public/scores/mountain-king.json` is generated: `scripts/arrange-mountain-king.mjs` takes a MIDI file of
+Grieg's own piano version (built from the Mutopia Project's LilyPond source) and spreads its notes over sixteen
+parts, adding bass drum and cymbal strokes. Edit the plan at the top of the script and run it again to change who
+plays what.
 
 An instrument is a handful of samples at known pitches; a note uses the nearest sample, re-pitched. Devices skip the
 silence at the start of each sample and (for the recorded sets) even out their volume after decoding.

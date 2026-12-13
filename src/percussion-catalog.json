@@ -1,0 +1,18 @@
+{
+  "bass-drum": { "name": "Bass drum", "gain": 0.9, "source": "Percussion/BDrumNewhit_v3_rr1_Sum.wav", "icon": "drum", "gmNotes": [35, 36] },
+  "snare": { "name": "Snare drum", "gain": 0.7, "source": "Percussion/Snare2-HitNS_v5_rr1_Sum.wav", "icon": "drum", "gmNotes": [38, 40] },
+  "cymbals": {
+    "name": "Cymbals",
+    "gain": 0.7,
+    "source": "Percussion/cymbal-crashshort_v1.wav",
+    "icon": "cymbals",
+    "gmNotes": [49, 52, 55, 57]
+  },
+  "triangle": {
+    "name": "Triangle",
+    "gain": 0.5,
+    "source": "Percussion/Triangle6-HitM_v1_rr2_Sum.wav",
+    "icon": "triangle",
+    "gmNotes": [80, 81]
+  }
+}

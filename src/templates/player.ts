@@ -32,7 +32,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
             ${score.parts
               .map(
                 (p) =>
-                  `<button type="button" class="part" data-part="${esc(p.id)}" data-state="other" aria-pressed="false" disabled>${icon(p.instrument)}<span>${esc(p.name)}</span><small>${esc(p.instrument)}</small></button>`,
+                  `<button type="button" class="part" data-part="${esc(p.id)}" title="${esc(p.name)}" data-state="other" aria-pressed="false" disabled>${icon(p.instrument)}<span>${esc(p.name)}</span><small>${esc(p.instrument)}</small></button>`,
               )
               .join('')}
           </div>
