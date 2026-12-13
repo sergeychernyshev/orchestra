@@ -26,7 +26,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
           <p class="please">Please choose one</p>
           <label><input type="radio" name="flash" value="ok" form="join" autocomplete="off" required /> Fine with me</label>
           <label><input type="radio" name="flash" value="no" form="join" autocomplete="off" required /> No flashing lights, please</label>
-          <p class="hint">Phone screens can flash in time with the music. Tell us even if you are only watching. They stay off until everyone here has said they are fine with them, and nobody is told who has not. A “no” stands even after you close this page.</p>
+          <p class="hint">We’d like phone screens to flash along with the music. If that’s a problem for you, just say no. The lights will stay off for everyone, and no one will know who asked.</p>
         </section>
 
         <form id="join" data-join class="card">
