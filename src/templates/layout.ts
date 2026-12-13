@@ -27,7 +27,7 @@ export function layout(options: {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <meta name="theme-color" content="#120b07" />
+    <meta name="theme-color" content="#0d0d0d" />
     <title>${esc(options.title)}</title>
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/styles.css" />

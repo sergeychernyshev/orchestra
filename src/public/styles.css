@@ -2,18 +2,20 @@
   /* Always dark, whatever the device prefers: the lights are down for a concert, and a screen should glow
      no more than it needs to. */
   color-scheme: dark;
-  /* Dark instrument wood (ebony, walnut, mahogany) and brass, as they look in a darkened room: warm, low and
-     never glaring. */
-  --bg: #120b07;
-  --surface: #20140c;
-  --border: #4b301d;
-  --text: #e8dcc6;
-  --muted: #a8927a;
-  --accent: #c39a43;
-  --accent-ink: #1a0f07;
-  --good: #8fbf7c;
-  --ok: #c39a43;
-  --poor: #e0805f;
+  /* A dark room: black backgrounds. Colour comes only from the instruments — brass for what matters most,
+     dark wood for the things you touch. */
+  --bg: #0d0d0d;
+  --surface: #1a1a1a;
+  --border: #333333;
+  --text: #f2f2f2;
+  --muted: #a3a3a3;
+  --accent: #c9a24a;
+  --accent-ink: #141414;
+  --wood: #6b4227;
+  --wood-deep: #2e1b10;
+  --good: #6fdc9a;
+  --ok: #c9a24a;
+  --poor: #ff8a80;
   --danger: #8f3520;
   font-family: system-ui, sans-serif;
   line-height: 1.45;
@@ -154,6 +156,13 @@ input[type='range'] {
   accent-color: var(--accent);
 }
 
+/* buttons and menus are the wooden parts: the things a hand reaches for */
+button,
+select {
+  background: var(--wood-deep);
+  border-color: var(--wood);
+}
+
 button {
   cursor: pointer;
   font-weight: 600;
@@ -259,6 +268,7 @@ form[data-join] {
   gap: 0.1rem;
   padding: 0.6rem 0.25rem;
   background: var(--surface);
+  border-color: var(--border);
   line-height: 1.2;
 }
 
@@ -276,7 +286,8 @@ form[data-join] {
 }
 
 .part[data-state='extra'] {
-  border-color: var(--text);
+  background: var(--wood-deep);
+  border-color: var(--wood);
 }
 
 .part[data-state='primary'] {
