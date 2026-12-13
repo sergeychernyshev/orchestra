@@ -66,8 +66,10 @@ class OrchestraDirector extends HTMLElement {
       const select = document.createElement('select');
       select.setAttribute('aria-label', 'Part');
       select.addEventListener('change', () => room.send({ type: 'assign', playerId: info.id, partId: select.value }));
-      cells.part.append(select);
-      return { row, cells, select, scoreId: null };
+      const extra = document.createElement('small');
+      extra.className = 'extra';
+      cells.part.append(select, extra);
+      return { row, cells, select, extra, scoreId: null };
     };
 
     const badge = (td, status, text) => {
@@ -80,7 +82,7 @@ class OrchestraDirector extends HTMLElement {
     };
 
     const renderRow = (entry) => {
-      const { info, cells, select } = entry;
+      const { info, cells, select, extra } = entry;
       const s = info.status;
       cells.name.textContent = info.name || '(joining…)';
 
@@ -89,6 +91,8 @@ class OrchestraDirector extends HTMLElement {
         select.replaceChildren(...score().parts.map((p) => new Option(p.name, p.id)));
       }
       if (document.activeElement !== select) select.value = info.partId;
+      const names = (info.extra ?? []).map((id) => score().parts.find((p) => p.id === id)?.name).filter(Boolean);
+      extra.textContent = names.length ? ` + ${names.join(', ')}` : '';
 
       badge(cells.ready, isReady(info) ? 'good' : 'syncing', isReady(info) ? 'ready' : 'not yet');
       if (!s) {
@@ -197,7 +201,7 @@ class OrchestraDirector extends HTMLElement {
 
       emptyRow.hidden = list.length > 0;
       const perPart = score()
-        .parts.map((p) => `${p.name} ${list.filter((i) => i.partId === p.id).length}`)
+        .parts.map((p) => `${p.name} ${list.filter((i) => i.partId === p.id || i.extra?.includes(p.id)).length}`)
         .join(' · ');
       $('[data-summary]').textContent = list.length ? `${ready} of ${list.length} ready — ${perPart}` : '';
 

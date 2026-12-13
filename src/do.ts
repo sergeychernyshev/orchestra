@@ -20,10 +20,19 @@ export type PlayerStatus = {
   latency: number; // output latency reported by the device, ms
 };
 
-export type PlayerInfo = { id: string; name: string; partId: string | null; status: PlayerStatus | null };
+/** partId is the player's own part; extra lists parts they also cover while the room is short of players. */
+export type PlayerInfo = { id: string; name: string; partId: string | null; extra: string[]; status: PlayerStatus | null };
 
 type Role = 'director' | 'player';
-type Attachment = { role: Role; id: string; name: string; partId: string | null; status: PlayerStatus | null };
+type Attachment = {
+  role: Role;
+  id: string;
+  name: string;
+  partId: string | null;
+  extra: string[];
+  joinedAt: number;
+  status: PlayerStatus | null;
+};
 
 const LEAD_MIN_MS = 2_000;
 const LEAD_MAX_MS = 20_000;
@@ -146,7 +155,7 @@ export class OrchestraDO extends DurableObject<Env> {
     let attachment: Attachment;
     if (token) {
       if (!(await this.checkToken(token))) return new Response('Invalid token', { status: 403 });
-      attachment = { role: 'director', id: 'director', name: 'Director', partId: null, status: null };
+      attachment = { role: 'director', id: 'director', name: 'Director', partId: null, extra: [], joinedAt: Date.now(), status: null };
     } else {
       const id = /^[0-9a-f-]{36}$/.test(sessionId) ? sessionId : crypto.randomUUID();
       const known = this.sql
@@ -157,7 +166,7 @@ export class OrchestraDO extends DurableObject<Env> {
 
       const score = this.score();
       const partId = score.parts.some((p) => p.id === known?.part_id) ? known!.part_id : this.leastPopulatedPart(score);
-      attachment = { role: 'player', id, name: known?.name ?? '', partId, status: null };
+      attachment = { role: 'player', id, name: known?.name ?? '', partId, extra: [], joinedAt: Date.now(), status: null };
       this.savePlayer(attachment);
     }
 
@@ -166,6 +175,11 @@ export class OrchestraDO extends DurableObject<Env> {
     // everything we need to know about the connection lives in its tags and attachment.
     this.ctx.acceptWebSocket(server, [attachment.role, `id:${attachment.id}`]);
     server.serializeAttachment(attachment);
+    if (attachment.role === 'player') {
+      // the newcomer may relieve players who were covering several parts
+      this.distribute({ quiet: server });
+      attachment = this.attachment(server);
+    }
 
     this.send(server, {
       type: 'welcome',
@@ -185,7 +199,7 @@ export class OrchestraDO extends DurableObject<Env> {
   }
 
   private info(a: Attachment): PlayerInfo {
-    return { id: a.id, name: a.name, partId: a.partId, status: a.status };
+    return { id: a.id, name: a.name, partId: a.partId, extra: a.extra ?? [], status: a.status };
   }
 
   private roster(except?: WebSocket): PlayerInfo[] {
@@ -201,6 +215,58 @@ export class OrchestraDO extends DurableObject<Env> {
       if (player.partId && counts.has(player.partId)) counts.set(player.partId, counts.get(player.partId)! + 1);
     }
     return [...counts.entries()].sort((a, b) => a[1] - b[1])[0][0];
+  }
+
+  /**
+   * Makes sure every part of the score is played by somebody, whoever is in the room right now.
+   *
+   * 1. While a part has nobody and another part has several players, the newest of those moves over.
+   * 2. Parts that still have nobody (fewer players than parts) are dealt out as extra parts, one at a time,
+   *    to whoever is covering the fewest — so a single player ends up playing the whole score.
+   *
+   * `pinned` is a player whose own part was just chosen by hand and must not be moved in step 1.
+   * `except` is a socket that is closing; `quiet` is a socket that gets its assignment another way.
+   */
+  private distribute(options: { pinned?: string; except?: WebSocket; quiet?: WebSocket } = {}) {
+    const score = this.score();
+    const sockets = this.ctx
+      .getWebSockets('player')
+      .filter((ws) => ws !== options.except && ws.readyState === WebSocket.OPEN)
+      .map((ws) => ({ ws, a: this.attachment(ws) }))
+      .sort((x, y) => (x.a.joinedAt ?? 0) - (y.a.joinedAt ?? 0) || x.a.id.localeCompare(y.a.id));
+    if (sockets.length === 0) return;
+
+    const before = sockets.map(({ a }) => `${a.partId}|${(a.extra ?? []).join(',')}`);
+    const playersOf = (partId: string) => sockets.filter(({ a }) => a.partId === partId);
+    const unplayed = () => score.parts.filter((p) => playersOf(p.id).length === 0);
+
+    for (const { a } of sockets) {
+      if (!score.parts.some((p) => p.id === a.partId)) a.partId = unplayed()[0]?.id ?? score.parts[0].id;
+    }
+
+    for (let gap = unplayed()[0]; gap; gap = unplayed()[0]) {
+      const movable = sockets.filter(({ a }) => a.id !== options.pinned && playersOf(a.partId!).length > 1);
+      if (movable.length === 0) break;
+      // take from the most crowded part, and from it the player who joined last
+      const crowd = Math.max(...movable.map(({ a }) => playersOf(a.partId!).length));
+      const crowded = movable.filter(({ a }) => playersOf(a.partId!).length === crowd);
+      crowded[crowded.length - 1].a.partId = gap.id;
+    }
+
+    for (const { a } of sockets) a.extra = [];
+    for (const gap of unplayed()) {
+      const fewest = Math.min(...sockets.map(({ a }) => a.extra.length));
+      sockets.find(({ a }) => a.extra.length === fewest)!.a.extra.push(gap.id);
+    }
+
+    sockets.forEach(({ ws, a }, i) => {
+      if (before[i] === `${a.partId}|${a.extra.join(',')}`) return;
+      ws.serializeAttachment(a);
+      this.savePlayer(a);
+      if (ws === options.quiet) return;
+      this.send(ws, { type: 'you', you: this.info(a) });
+      this.toDirectors({ type: 'player', player: this.info(a) });
+    });
   }
 
   private send(ws: WebSocket, message: object) {
@@ -265,7 +331,9 @@ export class OrchestraDO extends DurableObject<Env> {
           if (!score.parts.some((p) => p.id === message.partId)) return;
           a.partId = message.partId;
           this.updatePlayer(ws, a, true);
-          this.send(ws, { type: 'you', you: this.info(a) });
+          // whoever shared the part they left may have to cover for them
+          this.distribute({ pinned: a.id });
+          this.send(ws, { type: 'you', you: this.info(this.attachment(ws)) });
           return;
 
         case 'status': {
@@ -298,7 +366,8 @@ export class OrchestraDO extends DurableObject<Env> {
           if (t.role !== 'player') continue;
           t.partId = message.partId;
           this.updatePlayer(target, t, true);
-          this.send(target, { type: 'you', you: this.info(t) });
+          this.distribute({ pinned: t.id });
+          this.send(target, { type: 'you', you: this.info(this.attachment(target)) });
         }
         return;
       }
@@ -311,10 +380,12 @@ export class OrchestraDO extends DurableObject<Env> {
         this.ctx.getWebSockets('player').forEach((target, i) => {
           const t = this.attachment(target);
           t.partId = next.parts[i % next.parts.length].id;
+          t.extra = [];
           target.serializeAttachment(t);
           this.savePlayer(t);
-          this.send(target, { type: 'you', you: this.info(t) });
         });
+        this.distribute();
+        for (const target of this.ctx.getWebSockets('player')) this.send(target, { type: 'you', you: this.info(this.attachment(target)) });
         this.broadcast({ type: 'state', state: this.roomState() });
         this.toDirectors({ type: 'roster', players: this.roster() });
         return;
@@ -369,6 +440,9 @@ export class OrchestraDO extends DurableObject<Env> {
     if (a?.role !== 'player') return;
     // a replaced connection has a live successor with the same id: the player did not leave
     const successor = this.ctx.getWebSockets(`id:${a.id}`).some((other) => other !== ws && other.readyState === WebSocket.OPEN);
-    if (!successor) this.toDirectors({ type: 'left', id: a.id });
+    if (successor) return;
+    this.toDirectors({ type: 'left', id: a.id });
+    // the remaining players take over whatever this one was playing
+    this.distribute({ except: ws });
   }
 }

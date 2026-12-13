@@ -443,3 +443,8 @@ td select {
 .conn[data-status='poor'] {
   color: var(--poor);
 }
+
+td .extra {
+  color: var(--muted);
+  font-size: 0.85rem;
+}

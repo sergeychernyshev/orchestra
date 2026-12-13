@@ -31,6 +31,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
               ${score.parts.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} · ${esc(p.instrument)}</option>`).join('')}
             </select>
           </p>
+          <p class="hint" data-extra hidden></p>
 
           <div class="now" data-now aria-live="polite">
             <strong data-now-title>Getting ready…</strong>

@@ -11,7 +11,10 @@ custom elements (`<orchestra-player>`, `<orchestra-director>`); there is no fram
 1. **Create a room** on the landing page. You are redirected to `/ABC-123/direct/<token>` — that address is the
    director's key (only a hash of the token is stored), so bookmark it.
 2. **Players join** at `/ABC-123` (QR code on the director page), type a name and tap _Join_. The tap also unlocks
-   audio, which browsers require. Each player is dealt the least-populated part; they or the director can change it.
+   audio, which browsers require. Every part is always played by somebody: with fewer players than parts the
+   missing parts are shared out as extra parts (a lone player plays the whole score), and the room re-deals
+   whenever someone joins, leaves or is moved — also mid-piece. Players and the director can still pick a part;
+   if that empties another part, a player who was doubling moves over.
 3. **Every device prepares itself up front**: it downloads the score and all instrument samples, decodes them into
    memory, and synchronises its clock with the room.
 4. **The director's table** shows, per player: readiness, download progress, audio state, sync quality, clock offset,

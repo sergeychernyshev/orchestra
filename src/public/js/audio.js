@@ -195,6 +195,8 @@ export class Performer extends EventTarget {
     this.#playback = playback;
 
     this.#bus = this.#ctx.createGain();
+    // a device covering several parts must not get louder (and clip) with each one
+    this.#bus.gain.value = 1 / Math.sqrt(Math.max(1, partIds.length));
     this.#bus.connect(this.#master);
 
     this.#timer = setInterval(() => this.#tick(), TICK_MS);

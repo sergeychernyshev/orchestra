@@ -117,10 +117,11 @@ class OrchestraPlayer extends HTMLElement {
         return;
       }
       if (!joined || !you?.partId || performer.score?.id !== pb.scoreId) return;
-      const key = `${pb.startAt}:${you.partId}`;
+      const parts = [you.partId, ...you.extra];
+      const key = `${pb.startAt}:${parts.join(',')}`;
       if (key !== playingKey || !performer.playing) {
         playingKey = key;
-        performer.play(pb, [you.partId]);
+        performer.play(pb, parts);
       }
     };
 
@@ -177,8 +178,16 @@ class OrchestraPlayer extends HTMLElement {
       }, 250);
     };
 
+    const renderExtra = () => {
+      const names = (you?.extra ?? []).map((id) => score().parts.find((p) => p.id === id)?.name).filter(Boolean);
+      const line = $('[data-extra]');
+      line.hidden = names.length === 0;
+      line.textContent = names.length ? `Also covering ${names.join(', ')} until more players join.` : '';
+    };
+
     function update() {
       reconcile();
+      renderExtra();
       renderChecks();
       report();
     }
