@@ -1,6 +1,7 @@
 import { RoomState } from '../do';
 import { Score, SCORE_META } from '../scores';
-import { curtain, esc, layout } from './layout';
+import { SET_META } from '../sets';
+import { curtain, esc, layout, setCredit } from './layout';
 import { icon } from './icons';
 
 export function renderPlayer(roomId: string, state: RoomState, score: Score): string {
@@ -8,7 +9,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
     title: `Orchestra ${roomId}`,
     module: '/js/player.js',
     icons: true,
-    data: { roomId, state, scores: SCORE_META },
+    data: { roomId, state, scores: SCORE_META, sets: SET_META },
     body: `
     <orchestra-player>
       <header>
@@ -54,6 +55,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
         </section>
 
         <noscript><p class="error">This page needs JavaScript to keep time and make sound.</p></noscript>
+        ${setCredit(state.setId, 'credit')}
       </main>
     </orchestra-player>
     ${curtain(false)}`,

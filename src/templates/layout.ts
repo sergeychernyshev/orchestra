@@ -1,3 +1,4 @@
+import { getSet } from '../sets';
 import qrcode from 'qrcode-generator';
 import { iconSprite } from './icons';
 
@@ -64,4 +65,13 @@ export function curtain(open: boolean): string {
 /** What players and the big screen get when the room has already closed: no script, nothing left running. */
 export function renderClosed(roomId: string): string {
   return layout({ title: `Orchestra ${roomId}`, body: curtain(true) });
+}
+
+/** Who made the sounds in use, and under which licence: the Creative Commons sets must be credited wherever they play. */
+export function setCredit(setId: string, className = 'hint'): string {
+  const set = getSet(setId);
+  const text = set?.license
+    ? `Sounds: ${esc(set.credit)}, <a href="${esc(set.licenseUrl)}" target="_blank" rel="noopener">${esc(set.license)}</a>.`
+    : '';
+  return `<p class="${className}" data-set-credit data-set="${esc(set?.id ?? '')}"${text ? '' : ' hidden'}>${text}</p>`;
 }

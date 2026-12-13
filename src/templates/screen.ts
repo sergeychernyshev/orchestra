@@ -1,6 +1,7 @@
 import { RoomState } from '../do';
 import { SCORE_META } from '../scores';
-import { curtain, esc, joinQr, layout } from './layout';
+import { SET_META } from '../sets';
+import { curtain, esc, joinQr, layout, setCredit } from './layout';
 
 export const playersLabel = (count: number) => (count === 1 ? 'player' : 'players');
 
@@ -12,7 +13,7 @@ export function renderScreen(roomId: string, joinUrl: string, state: RoomState, 
     title: `Orchestra ${roomId}`,
     module: '/js/screen.js',
     bodyClass: 'screen',
-    data: { roomId, state, count, scores: SCORE_META },
+    data: { roomId, state, count, scores: SCORE_META, sets: SET_META },
     body: `
     <orchestra-screen>
       <div class="screen-qr" role="img" aria-label="QR code to join the room">${joinQr(joinUrl)}</div>
@@ -31,6 +32,7 @@ export function renderScreen(roomId: string, joinUrl: string, state: RoomState, 
         </div>
         <progress data-progress value="0" max="1" hidden></progress>
       </div>
+      ${setCredit(state.setId, 'credit')}
     </orchestra-screen>
     ${curtain(false)}`,
   });

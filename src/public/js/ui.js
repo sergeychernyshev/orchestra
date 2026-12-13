@@ -100,3 +100,20 @@ export function showCurtain() {
   const curtain = document.querySelector('[data-curtain]');
   if (curtain) curtain.hidden = false;
 }
+
+/** Keeps the "Sounds: …" credit line in step with the instrument set in use. */
+export function renderCredit(root, sets, setId) {
+  const credit = root.querySelector('[data-set-credit]');
+  if (!credit || credit.dataset.set === setId) return;
+  const set = sets.find((s) => s.id === setId);
+  credit.dataset.set = setId;
+  credit.hidden = !set?.license;
+  if (!set?.license) return credit.replaceChildren();
+  const link = Object.assign(document.createElement('a'), {
+    href: set.licenseUrl,
+    textContent: set.license,
+    target: '_blank',
+    rel: 'noopener',
+  });
+  credit.replaceChildren(`Sounds: ${set.credit}, `, link, '.');
+}
