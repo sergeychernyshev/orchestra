@@ -21,15 +21,16 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
       <main>
         <p class="piece"><span data-score-title>${esc(score.title)}</span> <small data-score-composer>${esc(score.composer)}</small></p>
 
-        <form data-join class="card">
+        <fieldset class="card choice" data-flash-choice>
+          <legend>Flashing lights during the concert</legend>
+          <label><input type="radio" name="flash" value="ok" form="join" required /> Fine with me</label>
+          <label><input type="radio" name="flash" value="no" form="join" required /> No flashing lights, please</label>
+          <p class="hint">Phone screens can flash in time with the music. Tell us even if you are only watching: if anyone asks for none, they stay off for everyone, and nobody is told who asked.</p>
+        </fieldset>
+
+        <form id="join" data-join class="card">
           <label for="name">Your name</label>
           <input id="name" name="name" maxlength="40" autocomplete="nickname" value="${esc(name)}" required />
-          <fieldset class="choice">
-            <legend>Flashing lights during the concert</legend>
-            <label><input type="radio" name="flash" value="ok" required /> Fine with me</label>
-            <label><input type="radio" name="flash" value="no" required /> No flashing lights, please</label>
-            <p class="hint">Phone screens can flash in time with the music. If anyone asks for none, they stay off for everyone, and nobody is told who asked.</p>
-          </fieldset>
           <button class="primary">Join the orchestra</button>
           <p class="hint">Turn your volume up. Keep this page open — your phone is the instrument.</p>
         </form>

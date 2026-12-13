@@ -37,7 +37,7 @@ class OrchestraConductor extends HTMLElement {
     scoreSelect.addEventListener('change', () => room.send({ type: 'score', scoreId: scoreSelect.value }));
     setSelect.addEventListener('change', () => room.send({ type: 'set', setId: setSelect.value }));
     const noFlash = $('[data-no-flash]');
-    // What the room says about flashing: whether a player asked for none when joining (never who).
+    // What the room says about flashing: whether anyone, player or onlooker, asked for none (never who).
     let flash = { sensitive: false };
     noFlash.addEventListener('change', () => room.send({ type: 'no-flash', on: noFlash.checked }));
     room.addEventListener('flash', (e) => {

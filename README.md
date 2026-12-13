@@ -175,13 +175,17 @@ audience can see who is playing. "Light colours" picks the theme: one colour for
 colour that depends on the instrument (by section, rainbow, fire, ice). Both can be changed while a piece is playing.
 The themes live in `src/public/js/lights.js`.
 
-**Every player is asked when joining.** Under the name field there are two options, neither selected in advance:
-"Fine with me" and "No flashing lights, please". Nobody can join without choosing. If a single player in the room
-asked for none, flashing is off for everyone: light mode cannot be switched on and the sound check is sound only.
-The conductor is told that somebody asked, never who (the answer is kept on the server with the connection and
-sent to nobody), and cannot overrule it while that player is in the room.
+**Everyone who opens the players' page is asked.** Above the join form there are two options, neither selected in
+advance: "Fine with me" and "No flashing lights, please". Someone who only watches can answer without joining; a
+player cannot join without answering. If a single person asked for none, flashing is off for everyone: light mode
+cannot be switched on and the sound check is sound only. The answers are only used together. The conductor is told
+that somebody asked, never who (the answer is kept on the server with the connection and sent to nobody), and cannot
+overrule it while that person has the page open.
+
+A page that is merely open is not a player: it appears on the conductor's list and in the big screen's count only
+once its owner has entered a name and pressed "Join the orchestra", also after a reload.
 
 **No flashing lights**, at the top of the conductor page, is the same switch in the conductor's hands, for
-audiences rather than players. It is ticked and locked while a player has asked for no flashing lights.
+audiences rather than players. It is ticked and locked while anyone has asked for no flashing lights.
 
 A device set to reduce motion never flashes or glows itself, whatever was chosen.

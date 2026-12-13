@@ -22,7 +22,6 @@ class OrchestraPlayer extends HTMLElement {
     let replaced = false;
     let playingKey = null;
     let ended = false;
-    let flash = 'no'; // this player's answer about flashing lights, given when joining
 
     const score = () => data.scores.find((s) => s.id === state.scoreId);
 
@@ -36,7 +35,7 @@ class OrchestraPlayer extends HTMLElement {
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const name = form.elements.name.value.trim();
-      if (!name || !form.elements.flash.value) return;
+      if (!name || !flashChoice()) return;
       localStorage.setItem(NAME_KEY, name);
       // remembered for a year, so the field is already filled in the next time this device opens any room
       document.cookie = `name=${encodeURIComponent(name)}; Path=/; Max-Age=31536000; SameSite=Lax`;
@@ -45,11 +44,25 @@ class OrchestraPlayer extends HTMLElement {
       stage.hidden = false;
       performer.unlock();
       keepAwake();
-      // asked afresh every time, never pre-selected: "no" switches flashing off for the whole room
-      flash = form.elements.flash.value;
-      room.send({ type: 'hello', name, flash });
+      room.send({ type: 'hello', name, flash: flashChoice() });
       update();
     });
+
+    // ---------- flashing lights: anyone with this page open can ask for none, joined or not ----------
+
+    // Nothing is selected until the person chooses. Their own choice is kept for this tab, so a reload or a
+    // dropped connection does not quietly withdraw a "no".
+    const FLASH_KEY = `orchestra:flash:${data.roomId}`;
+    const flashRadios = [...document.querySelectorAll('input[name="flash"]')];
+    const flashChoice = () => flashRadios.find((radio) => radio.checked)?.value ?? null;
+    const saved = sessionStorage.getItem(FLASH_KEY);
+    for (const radio of flashRadios) {
+      if (radio.value === saved) radio.checked = true;
+      radio.addEventListener('change', () => {
+        sessionStorage.setItem(FLASH_KEY, flashChoice());
+        room.send({ type: 'flash', choice: flashChoice() });
+      });
+    }
 
     // ---------- part and sound settings ----------
 
@@ -89,7 +102,8 @@ class OrchestraPlayer extends HTMLElement {
     room.addEventListener('welcome', (e) => {
       you = e.detail.you;
       applyState(e.detail.state);
-      if (joined) room.send({ type: 'hello', name: localStorage.getItem(NAME_KEY), flash });
+      if (joined) room.send({ type: 'hello', name: localStorage.getItem(NAME_KEY), flash: flashChoice() });
+      else if (flashChoice()) room.send({ type: 'flash', choice: flashChoice() });
     });
     room.addEventListener('state', (e) => applyState(e.detail.state));
     room.addEventListener('you', (e) => {
