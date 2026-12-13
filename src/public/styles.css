@@ -749,7 +749,7 @@ orchestra-conductor.closed main > :not([data-closed]) {
   font-size: 0.8rem;
   color: var(--muted);
   text-align: center;
-  margin: 1.5rem 0 0;
+  margin: 0;
 }
 
 .credit a {
