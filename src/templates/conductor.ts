@@ -1,6 +1,7 @@
 import { RoomState } from '../do';
 import { SCORES, SCORE_META } from '../scores';
 import { SETS, SET_META } from '../sets';
+import { LIGHT_THEMES } from '../public/js/lights.js';
 import { esc, joinQr, layout, credits } from './layout';
 
 export function renderConductor(roomId: string, token: string, joinUrl: string, state: RoomState): string {
@@ -10,13 +11,16 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
     title: `Conducting ${roomId}`,
     module: state.closed ? undefined : '/js/conductor.js',
     icons: true,
-    bodyClass: 'conductor',
+    bodyClass: `conductor${state.noFlash ? ' no-flash' : ''}`,
     data: { roomId, token, state, scores: SCORE_META, sets: SET_META },
     body: `
     <orchestra-conductor${state.closed ? ' class="closed"' : ''}>
       <header>
         <a href="/" class="brand">Orchestra</a>
         <span class="room-code">${esc(roomId)}</span>
+        <label class="no-flash-toggle" title="For audiences and players who may be sensitive to flashing light: switches off light mode and the flash of the sound check on every device">
+          <input type="checkbox" data-no-flash${state.noFlash ? ' checked' : ''} /> No flashing lights
+        </label>
         <span class="conn" data-conn>connecting…</span>
       </header>
 
@@ -64,6 +68,12 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
             </select>
           </div>
           <div class="field">
+            <label for="lights">Light colours</label>
+            <select id="lights" data-light-theme>
+              ${LIGHT_THEMES.map((t) => `<option value="${esc(t.id)}"${t.id === state.lights ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
             <label for="monitor">This device</label>
             <select id="monitor" data-monitor>
               <option value="silent">silent</option>
@@ -73,6 +83,7 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
           <div class="buttons">
             <button type="button" data-check disabled>Sound check</button>
             <button type="button" data-calibrate disabled>Calibrate all</button>
+            <button type="button" data-lights aria-pressed="${state.lights !== 'off'}" title="Each phone's screen glows while it is playing a note">Lights: ${state.lights === 'off' ? 'off' : 'on'}</button>
             <button type="button" data-start class="primary" disabled>Start</button>
             <button type="button" data-stop class="danger" hidden>Stop</button>
           </div>
@@ -119,7 +130,7 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
             the compensation for you. Keep the room quiet, this device's volume up, and the player within earshot.
           </p>
           <p class="hint">
-            <strong>Sound check</strong> makes every device click and flash eight times at the same instants. Tight clicks mean you are ready;
+            <strong>Sound check</strong> makes every device click and flash (unless “No flashing lights” is ticked) eight times at the same instants. Tight clicks mean you are ready;
             for a device that is audibly off, press its <strong>Test</strong> button to hear it against this device alone, then raise its
             compensation if it is late (Bluetooth speakers usually are) or lower it if it is early, and test again.
           </p>

@@ -3,6 +3,7 @@ import { ClockSync, syncQuality } from './clock.js';
 import { Performer, runCheck, keepAwake, releaseAwake } from './audio.js';
 import { renderNow, renderParts, renderCredit, renderScoreCredit, showCurtain, QUALITY_LABEL } from './ui.js';
 import { CHIRP_HZ, PATTERN } from './calibrate.js';
+import { lightTrack, glowAt } from './lights.js';
 
 const NAME_KEY = 'orchestra:name';
 
@@ -213,8 +214,30 @@ class OrchestraPlayer extends HTMLElement {
       report();
     }
 
+    // ---------- light mode: the screen glows while this device is sounding a note ----------
+
+    const glow = document.querySelector('[data-glow]');
+    let track = [];
+    let trackKey = '';
+    const renderGlow = () => {
+      const pb = state.playback;
+      const lit = state.lights !== 'off' && pb && you?.partId && performer.playing && performer.score?.id === pb.scoreId;
+      const key = lit ? `${state.lights}:${pb.scoreId}:${pb.rate}:${playingKey}` : '';
+      if (key !== trackKey) {
+        trackKey = key;
+        track = lit ? lightTrack(performer.score, pb.rate ?? 1, [you.partId, ...you.extra], state.lights) : [];
+      }
+      const now = lit ? glowAt(track, clock.serverNow() - pb.startAt) : null;
+      glow.style.opacity = now ? now.level.toFixed(3) : '0';
+      if (now) glow.style.backgroundColor = now.color;
+    };
+
     const frame = () => {
-      if (ended) return;
+      if (ended) {
+        glow.style.opacity = '0';
+        return;
+      }
+      renderGlow();
       testButton.disabled = showOn();
       const allSet = room.connected && clock.synced && performer.ready && performer.audioReady;
       renderNow(this, {

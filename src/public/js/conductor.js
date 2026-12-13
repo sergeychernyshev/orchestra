@@ -36,6 +36,13 @@ class OrchestraConductor extends HTMLElement {
 
     scoreSelect.addEventListener('change', () => room.send({ type: 'score', scoreId: scoreSelect.value }));
     setSelect.addEventListener('change', () => room.send({ type: 'set', setId: setSelect.value }));
+    const noFlash = $('[data-no-flash]');
+    noFlash.addEventListener('change', () => room.send({ type: 'no-flash', on: noFlash.checked }));
+    // light mode: the button switches it, the menu picks the colours (and changes them live while it is on)
+    const lightsButton = $('[data-lights]');
+    const lightTheme = $('[data-light-theme]');
+    lightsButton.addEventListener('click', () => room.send({ type: 'lights', theme: state.lights === 'off' ? lightTheme.value : 'off' }));
+    lightTheme.addEventListener('change', () => state.lights !== 'off' && room.send({ type: 'lights', theme: lightTheme.value }));
     checkButton.addEventListener('click', () => room.send({ type: 'check' }));
     startButton.addEventListener('click', () =>
       room.send({ type: 'start', leadMs: Number($('[data-lead]').value), rate: Number($('[data-rate]').value) }),
@@ -324,6 +331,13 @@ class OrchestraConductor extends HTMLElement {
       scoreSelect.disabled = playing;
       setSelect.value = state.setId;
       setSelect.disabled = playing;
+      const lit = state.lights !== 'off';
+      if (lit) lightTheme.value = state.lights;
+      lightsButton.textContent = `Lights: ${lit ? 'on' : 'off'}`;
+      lightsButton.setAttribute('aria-pressed', String(lit));
+      noFlash.checked = state.noFlash;
+      lightsButton.disabled = !room.connected || state.noFlash;
+      lightTheme.disabled = state.noFlash;
       renderCredit(document, data.sets, state.setId);
       renderScoreCredit(document, score());
       checkButton.disabled = playing || calibrating || !room.connected || list.length === 0;

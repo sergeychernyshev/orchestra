@@ -47,6 +47,8 @@ export class Room extends EventTarget {
       } catch {
         return;
       }
+      // the conductor's "No flashing lights" switch applies to every page of the room
+      if (message.state) document.body.classList.toggle('no-flash', message.state.noFlash === true);
       this.dispatchEvent(new CustomEvent(message.type, { detail: message }));
     });
 

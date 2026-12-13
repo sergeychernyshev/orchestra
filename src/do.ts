@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_SCORE_ID, getScore, Score, scoreDurationMs } from './scores';
 import { DEFAULT_SET_ID, getSet } from './sets';
+import { isLightTheme, LIGHTS_OFF } from './public/js/lights.js';
 
 /** Scheduled performance: everything is expressed in server time (ms since epoch). */
 const NAME_LENGTH = 40;
@@ -27,7 +28,16 @@ export function cleanName(input: unknown): string {
 export type Playback = { scoreId: string; rate: number; startAt: number; endAt: number };
 
 /** Room state shared with every connected client and used for server-side rendering. */
-export type RoomState = { scoreId: string; setId: string; playback: Playback | null; closed: boolean };
+/** `lights` is 'off' or the id of a colour theme: while it is on, each phone's screen glows as it plays. */
+export type RoomState = {
+  scoreId: string;
+  setId: string;
+  lights: string;
+  /** Nothing on any screen may flash: light mode is off and the sound check is sound only. */
+  noFlash: boolean;
+  playback: Playback | null;
+  closed: boolean;
+};
 
 /** What every player's device reports about itself so the conductor can judge readiness. */
 export type PlayerStatus = {
@@ -140,6 +150,15 @@ export class OrchestraDO extends DurableObject<Env> {
     return getSet(this.get('set_id'))?.id ?? DEFAULT_SET_ID;
   }
 
+  private noFlash(): boolean {
+    return this.get('no_flash') === '1';
+  }
+
+  private lights(): string {
+    const theme = this.get('lights');
+    return theme && isLightTheme(theme) && !this.noFlash() ? theme : LIGHTS_OFF;
+  }
+
   private playback(): Playback | null {
     const raw = this.get('playback');
     if (!raw) return null;
@@ -153,7 +172,14 @@ export class OrchestraDO extends DurableObject<Env> {
   }
 
   private roomState(): RoomState {
-    return { scoreId: this.score().id, setId: this.setId(), playback: this.playback(), closed: this.closed() };
+    return {
+      scoreId: this.score().id,
+      setId: this.setId(),
+      lights: this.lights(),
+      noFlash: this.noFlash(),
+      playback: this.playback(),
+      closed: this.closed(),
+    };
   }
 
   // ---------- RPC used by the worker for routing and server-side rendering ----------
@@ -515,6 +541,26 @@ export class OrchestraDO extends DurableObject<Env> {
         for (const target of this.ctx.getWebSockets('player')) this.send(target, { type: 'you', you: this.info(this.attachment(target)) });
         this.broadcast({ type: 'state', state: this.roomState() });
         this.toConductors({ type: 'roster', players: this.roster() });
+        return;
+      }
+
+      case 'no-flash': {
+        const on = message.on === true;
+        if (on === this.noFlash()) return;
+        this.put('no_flash', on ? '1' : '0');
+        // light mode goes dark with it, and stays off when flashing is allowed again
+        if (on) this.put('lights', LIGHTS_OFF);
+        this.broadcast({ type: 'state', state: this.roomState() });
+        return;
+      }
+
+      case 'lights': {
+        if (this.noFlash()) return;
+        // purely visual, so it can be switched at any time, mid-performance included
+        const next = isLightTheme(message.theme) ? (message.theme as string) : LIGHTS_OFF;
+        if (next === this.lights()) return;
+        this.put('lights', next);
+        this.broadcast({ type: 'state', state: this.roomState() });
         return;
       }
 

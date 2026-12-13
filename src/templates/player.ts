@@ -10,6 +10,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
     module: '/js/player.js',
     icons: true,
     data: { roomId, state, scores: SCORE_META, sets: SET_META },
+    bodyClass: state.noFlash ? 'no-flash' : '',
     body: `
     <orchestra-player>
       <header>
@@ -58,6 +59,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
         ${credits(state, 'credit')}
       </main>
     </orchestra-player>
+    <div class="glow" data-glow aria-hidden="true"></div>
     ${curtain(false)}`,
   });
 }

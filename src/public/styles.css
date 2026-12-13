@@ -33,9 +33,51 @@ body {
 }
 
 /* sound check: every device flashes together with its click */
-body.flash {
+body.flash:not(.no-flash) {
   background: var(--accent);
   transition: none;
+}
+
+/* a device that asks for less motion never flashes, whatever the conductor chose */
+@media (prefers-reduced-motion: reduce) {
+  body.flash:not(.no-flash) {
+    background: var(--bg);
+  }
+
+  .glow {
+    display: none;
+  }
+}
+
+/* the conductor ticked "No flashing lights" */
+.no-flash .glow {
+  display: none;
+}
+
+.no-flash-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+  font-size: 0.85rem;
+  margin-bottom: 0;
+  font-weight: 400;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.no-flash-toggle input[type='checkbox'] {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.no-flash-toggle + .conn {
+  margin-left: 0;
 }
 
 orchestra-player,
@@ -897,4 +939,31 @@ orchestra-screen .credit {
   .empty td {
     flex-basis: 100%;
   }
+}
+
+/* light mode: a sheet of colour over the whole page. "screen" blending lights up the dark background and leaves
+   the white text readable. */
+.glow {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0;
+  background: var(--accent);
+  mix-blend-mode: screen;
+}
+
+button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* the conductor's header carries the switch too: on a phone it drops to a second line */
+orchestra-conductor header {
+  flex-wrap: wrap;
+  row-gap: 0.4rem;
+}
+
+orchestra-conductor header > * {
+  flex: none;
 }

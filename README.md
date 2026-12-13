@@ -167,3 +167,14 @@ npm run deploy
   browser allows it.
 - Ask players to stay on the page: backgrounded tabs get their timers throttled.
 - Run the sound check after everyone shows _ready_, and again if someone connects a speaker.
+
+## Light mode
+
+"Lights" on the conductor page makes every phone's screen glow while it is sounding a note, so the conductor and the
+audience can see who is playing. "Light colours" picks the theme: one colour for everyone (yellow, warm white) or a
+colour that depends on the instrument (by section, rainbow, fire, ice). Both can be changed while a piece is playing.
+The themes live in `src/public/js/lights.js`.
+
+**No flashing lights**, at the top of the conductor page, is for rooms where someone may be sensitive to flashing
+light: it switches light mode off, keeps it off, and takes the flash out of the sound check on every device. A
+device set to reduce motion never flashes or glows, whatever the conductor chose.
