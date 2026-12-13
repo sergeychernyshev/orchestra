@@ -24,6 +24,12 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
         <form data-join class="card">
           <label for="name">Your name</label>
           <input id="name" name="name" maxlength="40" autocomplete="nickname" value="${esc(name)}" required />
+          <fieldset class="choice">
+            <legend>Flashing lights during the concert</legend>
+            <label><input type="radio" name="flash" value="ok" required /> Fine with me</label>
+            <label><input type="radio" name="flash" value="no" required /> No flashing lights, please</label>
+            <p class="hint">Phone screens can flash in time with the music. If anyone asks for none, they stay off for everyone, and nobody is told who asked.</p>
+          </fieldset>
           <button class="primary">Join the orchestra</button>
           <p class="hint">Turn your volume up. Keep this page open — your phone is the instrument.</p>
         </form>
@@ -60,15 +66,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
       </main>
     </orchestra-player>
     <div class="glow" data-glow aria-hidden="true"></div>
-    <dialog class="ask" data-flash-poll>
-      <h2>Flashing lights?</h2>
-      <p>The conductor would like to use flashing lights: phone screens that flash in time with the music.</p>
-      <p>Is that all right for you? <strong>Your answer is anonymous</strong> — nobody is told who said what — and a single “no” keeps the lights off for everyone.</p>
-      <div class="ask-buttons">
-        <button type="button" data-vote="no" class="primary">No, please don't</button>
-        <button type="button" data-vote="yes">Yes, that's fine</button>
-      </div>
-    </dialog>
+
     ${curtain(false)}`,
   });
 }

@@ -175,16 +175,13 @@ audience can see who is playing. "Light colours" picks the theme: one colour for
 colour that depends on the instrument (by section, rainbow, fire, ice). Both can be changed while a piece is playing.
 The themes live in `src/public/js/lights.js`.
 
-Switching light mode on always goes through the room. The conductor gets a warning and is told to ask out loud;
-then every player's phone shows a question ("Flashing lights?") that is answered anonymously. A single "no" keeps
-the lights off, and nobody is told who said it. With no objection, the lights come on when everyone has answered or
-after 30 seconds. Switching light mode off, or changing the colours while it is on, needs no question.
+**Every player is asked when joining.** Under the name field there are two options, neither selected in advance:
+"Fine with me" and "No flashing lights, please". Nobody can join without choosing. If a single player in the room
+asked for none, flashing is off for everyone: light mode cannot be switched on and the sound check is sound only.
+The conductor is told that somebody asked, never who (the answer is kept on the server with the connection and
+sent to nobody), and cannot overrule it while that player is in the room.
 
-**No flashing lights**, at the top of the conductor page, is for rooms where someone may be sensitive to flashing
-light: it switches light mode off and takes the flash out of the sound check on every device.
+**No flashing lights**, at the top of the conductor page, is the same switch in the conductor's hands, for
+audiences rather than players. It is ticked and locked while a player has asked for no flashing lights.
 
-It engages by itself when a player joins whose device is set to reduce motion. The conductor is told that somebody
-asked, never who: the setting is kept on the server with the connection and sent to nobody. From then on the
-conductor can only allow flashing again by asking the room as above, and silence from a device that asks for
-reduced motion counts as a "no". A device set to reduce motion never flashes or glows itself, whatever the room
-decides.
+A device set to reduce motion never flashes or glows itself, whatever was chosen.

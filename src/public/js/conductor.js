@@ -37,63 +37,18 @@ class OrchestraConductor extends HTMLElement {
     scoreSelect.addEventListener('change', () => room.send({ type: 'score', scoreId: scoreSelect.value }));
     setSelect.addEventListener('change', () => room.send({ type: 'set', setId: setSelect.value }));
     const noFlash = $('[data-no-flash]');
-    // What the room says about flashing: whether somebody asks for reduced motion (never who), and the
-    // progress of a question put to every player.
-    let flash = { sensitive: false, poll: null };
-    const confirmFlash = $('[data-flash-confirm]');
-    noFlash.addEventListener('change', () => {
-      if (!noFlash.checked && flash.sensitive) {
-        // overriding somebody's reduced-motion setting takes the whole room's agreement, every time
-        noFlash.checked = true;
-        askRoom(null);
-        return;
-      }
-      room.send({ type: 'no-flash', on: noFlash.checked });
-    });
-    // theme: the light mode to switch on if the room agrees, or null to only allow flashing again
-    let wanted = null;
-    const askRoom = (theme) => {
-      if (flash.poll || confirmFlash.open) return;
-      wanted = theme;
-      $('[data-flash-sensitive]').hidden = !flash.sensitive;
-      confirmFlash.returnValue = 'cancel';
-      confirmFlash.showModal();
-    };
-    confirmFlash.addEventListener(
-      'close',
-      () => confirmFlash.returnValue === 'ask' && room.send({ type: 'flash-poll', ...(wanted ? { theme: wanted } : {}) }),
-    );
+    // What the room says about flashing: whether a player asked for none when joining (never who).
+    let flash = { sensitive: false };
+    noFlash.addEventListener('change', () => room.send({ type: 'no-flash', on: noFlash.checked }));
     room.addEventListener('flash', (e) => {
       flash = e.detail.flash;
       update();
     });
     const flashNote = $('[data-flash-note]');
-    const renderFlashNote = () => {
-      const { sensitive, poll, result } = flash;
-      const text = poll
-        ? `Asking every player about flashing lights: ${poll.answered} of ${poll.total} said yes, ${Math.max(0, Math.ceil((poll.endsAt - clock.serverNow()) / 1000))} s left. One “no” keeps them off.`
-        : result === 'refused'
-          ? 'Flashing lights stay off: somebody in the room said no.'
-          : result === 'unanswered'
-            ? 'Flashing lights stay off: not everyone who needed to answer did.'
-            : result === 'allowed' && !state.noFlash
-              ? `Nobody objected: ${state.lights !== 'off' ? 'light mode is on' : 'flashing lights are allowed again'}.`
-              : sensitive && state.noFlash
-                ? 'Flashing lights are off because somebody in the room has asked their device to reduce motion.'
-                : '';
-      flashNote.textContent = text;
-      flashNote.hidden = !text;
-      flashNote.dataset.tone = poll ? 'asking' : result === 'allowed' && !state.noFlash ? 'good' : 'warn';
-    };
-    setInterval(() => flash.poll && renderFlashNote(), 500);
     // light mode: the button switches it, the menu picks the colours (and changes them live while it is on)
     const lightsButton = $('[data-lights]');
     const lightTheme = $('[data-light-theme]');
-    lightsButton.addEventListener('click', () => {
-      if (state.lights !== 'off') room.send({ type: 'lights', theme: 'off' });
-      // switching it on always goes through the room: a warning here, then a question on every phone
-      else askRoom(lightTheme.value);
-    });
+    lightsButton.addEventListener('click', () => room.send({ type: 'lights', theme: state.lights === 'off' ? lightTheme.value : 'off' }));
     lightTheme.addEventListener('change', () => state.lights !== 'off' && room.send({ type: 'lights', theme: lightTheme.value }));
     checkButton.addEventListener('click', () => room.send({ type: 'check' }));
     startButton.addEventListener('click', () =>
@@ -389,9 +344,11 @@ class OrchestraConductor extends HTMLElement {
       lightsButton.textContent = `Lights: ${lit ? 'on' : 'off'}`;
       lightsButton.setAttribute('aria-pressed', String(lit));
       noFlash.checked = state.noFlash;
-      noFlash.disabled = !room.connected || Boolean(flash.poll);
-      renderFlashNote();
-      lightsButton.disabled = !room.connected || Boolean(flash.poll);
+      // one player asking is enough, and the conductor cannot overrule it
+      noFlash.disabled = !room.connected || flash.sensitive;
+      flashNote.hidden = !flash.sensitive;
+      lightsButton.disabled = !room.connected || state.noFlash;
+      lightTheme.disabled = state.noFlash;
       renderCredit(document, data.sets, state.setId);
       renderScoreCredit(document, score());
       checkButton.disabled = playing || calibrating || !room.connected || list.length === 0;

@@ -968,7 +968,7 @@ orchestra-conductor header > * {
   flex: none;
 }
 
-/* flashing lights: the conductor's status line, and the questions put to the conductor and to the players */
+/* flashing lights: the conductor's status line, and the question every player answers when joining */
 .notice {
   margin: 0;
   padding: 0.6rem 0.9rem;
@@ -978,29 +978,42 @@ orchestra-conductor header > * {
   background: var(--wood-deep);
 }
 
-.notice[data-tone='good'] {
-  border-left-color: var(--good);
-}
-
-dialog.ask {
-  width: min(28rem, calc(100vw - 2rem));
-  padding: 1.25rem;
-  border: 1px solid var(--wood);
-  border-radius: 0.75rem;
-  background: var(--surface);
-  color: var(--text);
-}
-
-dialog.ask::backdrop {
-  background: rgb(0 0 0 / 0.7);
-}
-
-dialog.ask h2 {
-  margin-top: 0;
-}
-
-.ask-buttons {
+.choice {
   display: grid;
   gap: 0.5rem;
-  margin-top: 1rem;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+}
+
+.choice legend {
+  padding: 0 0.35rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.choice label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  min-height: 2.25rem;
+  font-size: 1rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.choice input[type='radio'] {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+
+.choice .hint {
+  margin: 0;
 }
