@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { DEFAULT_SCORE_ID, getScore, Score, scoreDurationMs } from './scores';
 import { DEFAULT_SET_ID, getSet } from './sets';
+import { isLightTheme, LIGHTS_OFF } from './public/js/lights.js';
 
 /** Scheduled performance: everything is expressed in server time (ms since epoch). */
 const NAME_LENGTH = 40;
@@ -27,7 +28,18 @@ export function cleanName(input: unknown): string {
 export type Playback = { scoreId: string; rate: number; startAt: number; endAt: number };
 
 /** Room state shared with every connected client and used for server-side rendering. */
-export type RoomState = { scoreId: string; setId: string; playback: Playback | null; closed: boolean };
+/** `lights` is 'off' or the id of a colour theme: while it is on, each phone's screen glows as it plays. */
+export type RoomState = {
+  scoreId: string;
+  setId: string;
+  lights: string;
+  /** Nothing on any screen may flash: light mode is off and the sound check is sound only. */
+  noFlash: boolean;
+  /** The conductor has chosen a concert without flashing lights, so nobody needs to be asked about them. */
+  flashRuledOut: boolean;
+  playback: Playback | null;
+  closed: boolean;
+};
 
 /** What every player's device reports about itself so the conductor can judge readiness. */
 export type PlayerStatus = {
@@ -63,7 +75,13 @@ type Attachment = {
   trim: number;
   joinedAt: number;
   status: PlayerStatus | null;
+  /** The answer about flashing lights: true = none please, false = fine. Unanswered counts as none. Never sent. */
+  calm?: boolean;
+  joined?: boolean; // has entered a name and pressed Join on this connection; until then the page is only open
 };
+
+/** What the conductor is told about flashing: that somebody asked for none, never who. */
+export type FlashStatus = { sensitive: boolean };
 
 const LEAD_MIN_MS = 2_000;
 const LEAD_MAX_MS = 20_000;
@@ -140,6 +158,16 @@ export class OrchestraDO extends DurableObject<Env> {
     return getSet(this.get('set_id'))?.id ?? DEFAULT_SET_ID;
   }
 
+  /** The conductor's own switch, or anyone with the players' page open who has not said flashing is fine. */
+  private noFlash(): boolean {
+    return this.get('no_flash') === '1' || this.flashStatus().sensitive;
+  }
+
+  private lights(): string {
+    const theme = this.get('lights');
+    return theme && isLightTheme(theme) && !this.noFlash() ? theme : LIGHTS_OFF;
+  }
+
   private playback(): Playback | null {
     const raw = this.get('playback');
     if (!raw) return null;
@@ -153,7 +181,15 @@ export class OrchestraDO extends DurableObject<Env> {
   }
 
   private roomState(): RoomState {
-    return { scoreId: this.score().id, setId: this.setId(), playback: this.playback(), closed: this.closed() };
+    return {
+      scoreId: this.score().id,
+      setId: this.setId(),
+      lights: this.lights(),
+      noFlash: this.noFlash(),
+      flashRuledOut: this.get('no_flash') === '1',
+      playback: this.playback(),
+      closed: this.closed(),
+    };
   }
 
   // ---------- RPC used by the worker for routing and server-side rendering ----------
@@ -258,6 +294,7 @@ export class OrchestraDO extends DurableObject<Env> {
         trim: known?.trim ?? 0,
         joinedAt: Date.now(),
         status: null,
+        joined: false,
       };
       this.savePlayer(attachment);
     }
@@ -265,19 +302,22 @@ export class OrchestraDO extends DurableObject<Env> {
     const { 0: client, 1: server } = new WebSocketPair();
     // hibernatable: the runtime keeps the socket open while this object is evicted from memory;
     // everything we need to know about the connection lives in its tags and attachment.
+    const flashingAllowed = !this.noFlash();
     this.ctx.acceptWebSocket(server, [attachment.role, `id:${attachment.id}`]);
     server.serializeAttachment(attachment);
+    if (attachment.role === 'player') {
+      // a newly opened page has not answered about flashing lights yet, which counts as a no until it does
+      if (flashingAllowed) this.broadcast({ type: 'state', state: this.roomState() });
+      this.tellConductorsAboutFlashing();
+    }
     this.send(server, {
       type: 'welcome',
       you: this.info(attachment),
       state: this.roomState(),
-      ...(attachment.role === 'conductor' ? { players: this.roster() } : {}),
+      ...(attachment.role === 'conductor' ? { players: this.roster(), flash: this.flashStatus() } : {}),
       ...(attachment.role === 'screen' ? { count: this.joinedCount() } : {}),
     });
-    if (attachment.role === 'player') {
-      this.toConductors({ type: 'player', player: this.info(attachment) });
-      this.toScreens();
-    }
+    // An open page is not a player yet: the conductor and the big screen hear of it when its owner joins.
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -296,13 +336,20 @@ export class OrchestraDO extends DurableObject<Env> {
     return this.ctx
       .getWebSockets('player')
       .filter((ws) => ws !== except && ws.readyState === WebSocket.OPEN)
-      .map((ws) => this.info(this.attachment(ws)));
+      .map((ws) => this.attachment(ws))
+      .filter((a) => this.hasJoined(a))
+      .map((a) => this.info(a));
+  }
+
+  /** Pressed Join with a name, as opposed to a page that is merely open (even one whose name we remember). */
+  private hasJoined(a: Attachment): boolean {
+    return a.joined ?? Boolean(a.name);
   }
 
   /** A device can be given parts once it is named, has its sounds, has audio switched on and a synced clock. */
   private ready(a: Attachment): boolean {
     const s = a.status;
-    return Boolean(a.name && s && s.audio && s.total > 0 && s.loaded === s.total && s.samples >= 5);
+    return Boolean(this.hasJoined(a) && a.name && s && s.audio && s.total > 0 && s.loaded === s.total && s.samples >= 5);
   }
 
   /**
@@ -391,7 +438,7 @@ export class OrchestraDO extends DurableObject<Env> {
 
   /** Players who have tapped Join (given a name), as opposed to pages that are merely open. */
   private joinedCount(except?: WebSocket): number {
-    return this.roster(except).filter((player) => player.name).length;
+    return this.roster(except).length;
   }
 
   private toScreens(except?: WebSocket) {
@@ -402,10 +449,59 @@ export class OrchestraDO extends DurableObject<Env> {
     this.broadcast(message, 'conductor');
   }
 
+  // ---------- flashing lights: one player asking for none is enough ----------
+
+  /**
+   * Everyone with the players' page open is asked about flashing lights, whether or not they join. Until a page
+   * has answered "fine" it counts as a no. The answers are only ever used together: flashing is allowed when
+   * every open page said fine, and nobody learns which page did not.
+   *
+   * A "no" outlasts the connection it came from: closing the page does not take it back. Only the same device
+   * saying "fine" does.
+   */
+  private flashStatus(): FlashStatus {
+    return {
+      sensitive:
+        this.refusals().size > 0 ||
+        this.ctx
+          .getWebSockets('player')
+          .some((ws) => ws !== this.gone && ws.readyState === WebSocket.OPEN && this.attachment(ws).calm !== false),
+    };
+  }
+
+  /** Devices that asked for no flashing lights, by their private id. Kept on the server, sent to nobody. */
+  private refusals(): Set<string> {
+    return new Set<string>(JSON.parse(this.get('flash_no') ?? '[]'));
+  }
+
+  /** A connection that is closing right now; it may still be listed among the open ones. */
+  private gone: WebSocket | null = null;
+
+  /** Records one page's answer. */
+  private answer(ws: WebSocket, a: Attachment, choice: unknown) {
+    // no answer (the question is not shown while the conductor has ruled flashing out) changes nothing
+    if (choice !== 'ok' && choice !== 'no') return;
+    const calm = choice === 'no';
+    a.calm = calm;
+    ws.serializeAttachment(a);
+    const refusals = this.refusals();
+    if (calm ? !refusals.has(a.id) : refusals.has(a.id)) {
+      if (calm) refusals.add(a.id);
+      else refusals.delete(a.id);
+      this.put('flash_no', JSON.stringify([...refusals]));
+    }
+    this.broadcast({ type: 'state', state: this.roomState() });
+    this.tellConductorsAboutFlashing();
+  }
+
+  private tellConductorsAboutFlashing() {
+    this.toConductors({ type: 'flash', flash: this.flashStatus() });
+  }
+
   private updatePlayer(ws: WebSocket, a: Attachment, persist: boolean) {
     ws.serializeAttachment(a);
     if (persist) this.savePlayer(a);
-    this.toConductors({ type: 'player', player: this.info(a) });
+    if (this.hasJoined(a)) this.toConductors({ type: 'player', player: this.info(a) });
   }
 
   // ---------- WebSocket events ----------
@@ -435,9 +531,17 @@ export class OrchestraDO extends DurableObject<Env> {
       switch (message.type) {
         case 'hello':
           a.name = cleanName(message.name);
+          a.joined = true;
           this.updatePlayer(ws, a, true);
           this.toScreens();
           this.distribute();
+          // a player has to have answered about flashing lights: anything but a clear yes counts as a no
+          this.answer(ws, this.attachment(ws), message.flash);
+          return;
+
+        case 'flash':
+          // the same question, answered by someone who has the page open without (or before) joining
+          this.answer(ws, a, message.choice);
           return;
 
         case 'part':
@@ -518,6 +622,28 @@ export class OrchestraDO extends DurableObject<Env> {
         return;
       }
 
+      case 'no-flash': {
+        const on = message.on === true;
+        // This is the conductor's own choice. Unticking it does not overrule the room: flashing still waits
+        // for everyone to say it is fine (see noFlash()).
+        if (on === (this.get('no_flash') === '1')) return;
+        this.put('no_flash', on ? '1' : '0');
+        // light mode goes dark with it, and stays off when flashing is allowed again
+        if (on) this.put('lights', LIGHTS_OFF);
+        this.broadcast({ type: 'state', state: this.roomState() });
+        return;
+      }
+
+      case 'lights': {
+        if (this.noFlash()) return;
+        // purely visual, so it can be switched at any time, mid-performance included
+        const next = isLightTheme(message.theme) ? (message.theme as string) : LIGHTS_OFF;
+        if (next === this.lights()) return;
+        this.put('lights', next);
+        this.broadcast({ type: 'state', state: this.roomState() });
+        return;
+      }
+
       case 'start': {
         if (this.playback()) return;
         const startAt = Date.now() + num(message.leadMs, LEAD_MIN_MS, LEAD_MAX_MS);
@@ -541,6 +667,7 @@ export class OrchestraDO extends DurableObject<Env> {
         // close code tells each device to release its audio, timers and wake lock instead of reconnecting.
         await this.ctx.storage.deleteAlarm();
         this.delete('playback');
+        this.delete('flash_no');
         this.put('closed', '1');
         this.sql.exec('DELETE FROM players');
         for (const socket of this.ctx.getWebSockets()) {
@@ -614,6 +741,13 @@ export class OrchestraDO extends DurableObject<Env> {
     // a replaced connection has a live successor with the same id: the player did not leave
     const successor = this.ctx.getWebSockets(`id:${a.id}`).some((other) => other !== ws && other.readyState === WebSocket.OPEN);
     if (successor) return;
+    // its answer about flashing lights goes with it, which may be what the room was waiting for
+    this.gone = ws;
+    this.broadcast({ type: 'state', state: this.roomState() });
+    this.tellConductorsAboutFlashing();
+    this.gone = null;
+    // a page that was only open: nobody was told it was there
+    if (!this.hasJoined(a)) return;
     this.toConductors({ type: 'left', id: a.id });
     this.toScreens(ws);
     // the remaining players take over whatever this one was playing

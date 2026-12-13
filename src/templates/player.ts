@@ -10,6 +10,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
     module: '/js/player.js',
     icons: true,
     data: { roomId, state, scores: SCORE_META, sets: SET_META },
+    bodyClass: state.noFlash ? 'no-flash' : '',
     body: `
     <orchestra-player>
       <header>
@@ -20,7 +21,15 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
       <main>
         <p class="piece"><span data-score-title>${esc(score.title)}</span> <small data-score-composer>${esc(score.composer)}</small></p>
 
-        <form data-join class="card">
+        <section class="card choice" data-flash-choice role="radiogroup" aria-labelledby="flash-title"${state.flashRuledOut ? ' hidden' : ''}>
+          <h2 id="flash-title">Flashing lights during the concert</h2>
+          <p class="please">Please choose one</p>
+          <label><input type="radio" name="flash" value="ok" form="join" autocomplete="off"${state.flashRuledOut ? '' : ' required'} /> Fine with me</label>
+          <label><input type="radio" name="flash" value="no" form="join" autocomplete="off"${state.flashRuledOut ? '' : ' required'} /> No flashing lights, please</label>
+          <p class="hint">We’d like phone screens to flash along with the music. If that’s a problem for you, just say no and we’ll keep them off. Your answer is anonymous.</p>
+        </section>
+
+        <form id="join" data-join class="card">
           <label for="name">Your name</label>
           <input id="name" name="name" maxlength="40" autocomplete="nickname" value="${esc(name)}" required />
           <button class="primary">Join the orchestra</button>
@@ -28,7 +37,8 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
         </form>
 
         <section data-stage hidden>
-          <div class="parts" data-parts data-score="${esc(score.id)}" role="group" aria-label="Your part">
+          <h2 id="parts-title">Select your main instrument</h2>
+          <div class="parts" data-parts data-score="${esc(score.id)}" role="group" aria-labelledby="parts-title">
             ${score.parts
               .map(
                 (p) =>
@@ -58,6 +68,8 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
         ${credits(state, 'credit')}
       </main>
     </orchestra-player>
+    <div class="glow" data-glow aria-hidden="true"></div>
+
     ${curtain(false)}`,
   });
 }

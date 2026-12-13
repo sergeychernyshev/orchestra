@@ -167,3 +167,33 @@ npm run deploy
   browser allows it.
 - Ask players to stay on the page: backgrounded tabs get their timers throttled.
 - Run the sound check after everyone shows _ready_, and again if someone connects a speaker.
+
+## Light mode
+
+"Lights" on the conductor page makes every phone's screen glow while it is sounding a note, so the conductor and the
+audience can see who is playing. "Light colours" picks the theme: one colour for everyone (yellow, warm white) or a
+colour that depends on the instrument (by section, rainbow, fire, ice). Both can be changed while a piece is playing.
+The themes live in `src/public/js/lights.js`.
+
+**Everyone who opens the players' page is asked.** Above the join form: "Flashing lights during the concert" with two options,
+"Fine with me" and "No flashing lights, please". Neither is selected in advance and nothing is remembered on the
+device, so the question is asked again every time the page is opened. Someone who only watches can answer without
+joining; a player cannot join without answering.
+
+Flashing is allowed only while every open page has said "fine". An unanswered page counts as a no. While it is not
+allowed, light mode is dark and cannot be switched on, and the sound check is sound only; light mode comes back by
+itself when the last answer arrives. A "no" outlasts the page it came from: closing the page does not take it back,
+only the same device saying "fine" does (or the conductor closing the room).
+
+The answers are only used together. They are kept on the server and sent to nobody: the conductor sees that not
+everyone is fine with flashing, never who, and cannot overrule it.
+
+A page that is merely open is not a player: it appears on the conductor's list and in the big screen's count only
+once its owner has entered a name and pressed "Join the orchestra", also after a reload.
+
+**No flashing lights**, at the top of the conductor page, is the conductor's own choice to run the concert without
+them. While it is ticked the question is not shown to anyone and players join without answering it. Unticking it
+brings the question back for everyone, and flashing stays off until they have all said "fine". The box also shows
+ticked, and locked, while the room has not agreed to flashing.
+
+A device set to reduce motion never flashes or glows itself, whatever was chosen.

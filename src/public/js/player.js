@@ -3,6 +3,7 @@ import { ClockSync, syncQuality } from './clock.js';
 import { Performer, runCheck, keepAwake, releaseAwake } from './audio.js';
 import { renderNow, renderParts, renderCredit, renderScoreCredit, showCurtain, QUALITY_LABEL } from './ui.js';
 import { CHIRP_HZ, PATTERN } from './calibrate.js';
+import { lightTrack, glowAt } from './lights.js';
 
 const NAME_KEY = 'orchestra:name';
 
@@ -34,7 +35,8 @@ class OrchestraPlayer extends HTMLElement {
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const name = form.elements.name.value.trim();
-      if (!name) return;
+      // the question about flashing lights has to be answered, unless the conductor has ruled them out
+      if (!name || (!state.flashRuledOut && !flashChoice())) return;
       localStorage.setItem(NAME_KEY, name);
       // remembered for a year, so the field is already filled in the next time this device opens any room
       document.cookie = `name=${encodeURIComponent(name)}; Path=/; Max-Age=31536000; SameSite=Lax`;
@@ -43,9 +45,26 @@ class OrchestraPlayer extends HTMLElement {
       stage.hidden = false;
       performer.unlock();
       keepAwake();
-      room.send({ type: 'hello', name });
+      room.send({ type: 'hello', name, flash: flashChoice() });
       update();
     });
+
+    // ---------- flashing lights: anyone with this page open can ask for none, joined or not ----------
+
+    // Nothing is selected until the person chooses, and nothing is remembered: every time the page is opened
+    // the question is asked again, and until it is answered the room treats this page as a "no".
+    const flashRadios = [...document.querySelectorAll('input[name="flash"]')];
+    const flashChoice = () => flashRadios.find((radio) => radio.checked)?.value ?? null;
+    // a concert the conductor has decided to run without flashing lights has nothing to ask
+    const flashSection = document.querySelector('[data-flash-choice]');
+    const renderFlashQuestion = () => {
+      flashSection.hidden = state.flashRuledOut;
+      for (const radio of flashRadios) radio.required = !state.flashRuledOut;
+    };
+    for (const radio of flashRadios) {
+      radio.checked = false; // some browsers put back what was ticked before a reload
+      radio.addEventListener('change', () => room.send({ type: 'flash', choice: flashChoice() }));
+    }
 
     // ---------- part and sound settings ----------
 
@@ -85,7 +104,8 @@ class OrchestraPlayer extends HTMLElement {
     room.addEventListener('welcome', (e) => {
       you = e.detail.you;
       applyState(e.detail.state);
-      if (joined) room.send({ type: 'hello', name: localStorage.getItem(NAME_KEY) });
+      if (joined) room.send({ type: 'hello', name: localStorage.getItem(NAME_KEY), flash: flashChoice() });
+      else if (flashChoice()) room.send({ type: 'flash', choice: flashChoice() });
     });
     room.addEventListener('state', (e) => applyState(e.detail.state));
     room.addEventListener('you', (e) => {
@@ -205,6 +225,7 @@ class OrchestraPlayer extends HTMLElement {
 
     function update() {
       if (ended) return;
+      renderFlashQuestion();
       // latency compensation is set by the conductor, who can hear which device is off
       performer.trim = you?.trim ?? 0;
       reconcile();
@@ -213,8 +234,30 @@ class OrchestraPlayer extends HTMLElement {
       report();
     }
 
+    // ---------- light mode: the screen glows while this device is sounding a note ----------
+
+    const glow = document.querySelector('[data-glow]');
+    let track = [];
+    let trackKey = '';
+    const renderGlow = () => {
+      const pb = state.playback;
+      const lit = state.lights !== 'off' && pb && you?.partId && performer.playing && performer.score?.id === pb.scoreId;
+      const key = lit ? `${state.lights}:${pb.scoreId}:${pb.rate}:${playingKey}` : '';
+      if (key !== trackKey) {
+        trackKey = key;
+        track = lit ? lightTrack(performer.score, pb.rate ?? 1, [you.partId, ...you.extra], state.lights) : [];
+      }
+      const now = lit ? glowAt(track, clock.serverNow() - pb.startAt) : null;
+      glow.style.opacity = now ? now.level.toFixed(3) : '0';
+      if (now) glow.style.backgroundColor = now.color;
+    };
+
     const frame = () => {
-      if (ended) return;
+      if (ended) {
+        glow.style.opacity = '0';
+        return;
+      }
+      renderGlow();
       testButton.disabled = showOn();
       const allSet = room.connected && clock.synced && performer.ready && performer.audioReady;
       renderNow(this, {

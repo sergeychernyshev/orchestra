@@ -13,7 +13,7 @@ export function renderScreen(roomId: string, joinUrl: string, state: RoomState, 
   return layout({
     title: `Orchestra ${roomId}`,
     module: '/js/screen.js',
-    bodyClass: 'screen',
+    bodyClass: `screen${state.noFlash ? ' no-flash' : ''}`,
     data: { roomId, state, count, scores: SCORE_META, sets: SET_META },
     body: `
     <orchestra-screen>
