@@ -455,6 +455,11 @@ details[open] summary {
   margin: 0;
 }
 
+/* grid children refuse to shrink below their content unless told to: without this a wide table widens the page */
+main > * {
+  min-width: 0;
+}
+
 .table-wrap {
   overflow-x: auto;
 }
@@ -486,6 +491,12 @@ th {
 
 td.name {
   font-weight: 600;
+  /* a fixed column: a long name must not push the rest of the table around */
+  width: 11rem;
+  min-width: 11rem;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 td select {

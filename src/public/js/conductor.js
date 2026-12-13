@@ -117,6 +117,7 @@ class OrchestraConductor extends HTMLElement {
       entry.auto.disabled = Boolean(state.playback) || calibrating || !isReady(info);
       const s = info.status;
       cells.name.textContent = info.name || '(joining…)';
+      cells.name.title = info.name; // long names are cut short by the column; hovering shows the whole name
 
       // a player who is still joining holds no part yet; picking one here reserves it for them
       renderParts(tiles, score(), { primary: info.partId, extra: info.extra });
