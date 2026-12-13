@@ -5,7 +5,9 @@
 //   --id canon-in-d            file name and id of the score (default: from the MIDI file's name)
 //   --title "Canon in D"       (default: the MIDI file's own title, or its file name)
 //   --composer "J. Pachelbel"  (default: empty)
-//   --bpm 96                   override the tempo found in the file
+//   --bpm 96                   one tempo throughout, ignoring the file's own
+//   --tempo "1=100,25=100~,60=180"  a tempo plan by bar: 100 from bar 1, gliding from bar 25 to reach 180 at bar 60
+//                              (default: every tempo change found in the file)
 //   --grid 4                   steps per beat that notes are snapped to: 4 = sixteenths, 12 also allows triplets
 //                              (default: the coarsest of 4, 8, 12, 24, 48 that fits the file)
 //   --credit "Typeset by …"    who made the file and its licence, shown with the piece (needed for CC BY files)
@@ -16,11 +18,12 @@
 //
 // The score is written to src/public/scores/<id>.json and registered in src/scores.ts.
 //
-// What carries over: every pitched note of every track, its start and length (snapped to the grid), the first
-// tempo and time signature. What does not: tempo changes, dynamics, pedalling, and the percussion channel.
+// What carries over: every pitched note of every track, its start and length (snapped to the grid), tempo
+// changes and the first time signature. What does not: dynamics, pedalling, and the percussion channel.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tempoMap } from '../src/public/js/tempo.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const INSTRUMENTS = Object.keys(JSON.parse(readFileSync(join(root, 'src/instrument-catalog.json'), 'utf8')));
@@ -203,8 +206,6 @@ export function midiToScore(bytes, options = {}) {
   const tempos = meta.filter((e) => e.tempo);
   const signatures = meta.filter((e) => e.numerator);
   const fileBpm = tempos.length ? Math.round(60_000_000 / tempos[0].tempo) : 120;
-  if (new Set(tempos.map((e) => e.tempo)).size > 1)
-    warnings.push(`The file changes tempo ${tempos.length - 1} time(s); only the first (${fileBpm} bpm) is used.`);
   const signature = signatures[0] ?? { numerator: 4, denominator: 4 };
   if (new Set(signatures.map((e) => `${e.numerator}/${e.denominator}`)).size > 1)
     warnings.push('The file changes time signature; bars are counted in the first one throughout.');
@@ -260,6 +261,23 @@ export function midiToScore(bytes, options = {}) {
   for (const part of parts) for (const n of part.notes) ((n.start -= lead), (n.end -= lead));
   const bars = Math.ceil(Math.max(...parts.flatMap((p) => p.notes.map((n) => n.end))) / stepsPerBar);
 
+  // the tempo plan: given by hand as "bar=bpm" marks, or else every tempo change in the file
+  let tempo;
+  if (options.tempo) {
+    tempo = options.tempo.split(',').map((mark) => {
+      const m = /^\s*(\d+(?:\.\d+)?)\s*=\s*(\d+(?:\.\d+)?)(~?)\s*$/.exec(mark);
+      if (!m) throw new Error(`Bad --tempo mark "${mark}": write bar=bpm, with ~ after the bpm to glide to the next mark`);
+      return { beat: (Number(m[1]) - 1) * beatsPerBar, bpm: Number(m[2]), ...(m[3] ? { ramp: true } : {}) };
+    });
+  } else {
+    const byBeat = new Map();
+    for (const e of tempos)
+      byBeat.set(Math.max(0, Math.round((e.tick / division - lead / grid) * 1000) / 1000), Math.round(60_000_000 / e.tempo));
+    tempo = [...byBeat].sort((a, b) => a[0] - b[0]).map(([beat, bpm]) => ({ beat, bpm }));
+    tempo = tempo.filter((mark, i) => i === 0 || mark.bpm !== tempo[i - 1].bpm);
+  }
+  if (tempo.length > 0 && tempo[0].beat > 0) tempo.unshift({ beat: 0, bpm: tempo[0].bpm });
+
   const used = new Map();
   const summary = [];
   parts = parts.map((part, index) => {
@@ -294,7 +312,8 @@ export function midiToScore(bytes, options = {}) {
     title: options.title || tracks.find((t) => t.name)?.name || options.id,
     composer: options.composer ?? '',
     ...(options.credit ? { credit: options.credit } : {}),
-    bpm: options.bpm ?? fileBpm,
+    bpm: options.bpm ?? tempo[0]?.bpm ?? fileBpm,
+    ...(tempo.length > 1 && !options.bpm ? { tempo } : {}),
     beatsPerBar,
     bars,
     parts: parts.filter(Boolean),
@@ -318,6 +337,7 @@ function main(argv) {
     else if (arg === '--title') options.title = value();
     else if (arg === '--composer') options.composer = value();
     else if (arg === '--bpm') options.bpm = Number(value());
+    else if (arg === '--tempo') options.tempo = value();
     else if (arg === '--grid') options.grid = Number(value());
     else if (arg === '--drop') options.drop.push(Number(value()));
     else if (arg === '--instrument') {
@@ -344,7 +364,7 @@ function main(argv) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(options.id)) throw new Error('--id may only contain lower-case letters, digits and dashes');
 
   const { score, summary, warnings, grid } = midiToScore(new Uint8Array(readFileSync(file)), options);
-  const minutes = (score.bars * score.beatsPerBar) / score.bpm;
+  const minutes = tempoMap(score).msAt(score.bars * score.beatsPerBar) / 60000;
   console.log(
     `${score.title} — ${score.bars} bars of ${score.beatsPerBar} beats at ${score.bpm} bpm (${Math.floor(minutes)}:${String(Math.round((minutes % 1) * 60)).padStart(2, '0')}), notes snapped to 1/${grid} beat`,
   );

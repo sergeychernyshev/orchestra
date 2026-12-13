@@ -58,6 +58,12 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
             </select>
           </div>
           <div class="field">
+            <label for="rate">Tempo</label>
+            <select id="rate" data-rate>
+              ${[60, 70, 80, 90, 100, 110, 120, 130, 140].map((p) => `<option value="${p / 100}"${p === 100 ? ' selected' : ''}>${p === 100 ? 'as written' : `${p}%`}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
             <label for="monitor">This device</label>
             <select id="monitor" data-monitor>
               <option value="silent">silent</option>

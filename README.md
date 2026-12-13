@@ -82,6 +82,20 @@ Scores are JSON files in `src/public/scores/`, one string of notes per part:
 `PITCH[:BEATS]` (one beat by default), `r` for a rest, `+` for chords, `|` is a bar line for the reader. Every part
 must add up to `bars × beatsPerBar` beats. To add a score, add the file and list it in `src/scores.ts`.
 
+## Tempo
+
+A score has a base tempo (`bpm`) and may have a tempo plan:
+
+```json
+"tempo": [{ "beat": 0, "bpm": 108 }, { "beat": 68, "bpm": 108, "ramp": true }, { "beat": 196, "bpm": 154 }]
+```
+
+Each mark sets the tempo from its beat on; with `ramp` the tempo glides evenly to the next mark's tempo instead of
+holding. Every device turns beats into moments with the same arithmetic (`src/public/js/tempo.js`), so an
+accelerando stays together. The conductor's **Tempo** menu plays the whole piece between 60% and 140% of what is
+written. The importer keeps a MIDI file's tempo changes, or takes a plan by bar:
+`--tempo "1=108,18=108~,50=154"` (a `~` glides to the next mark).
+
 ## Importing a MIDI file
 
 ```bash
@@ -94,9 +108,8 @@ contains first: one line per part with the instrument chosen for it. Other optio
 
 Each track and channel of the file becomes a part, played by the closest of the sixteen instruments in
 `src/instrument-catalog.json` (woodwinds, brass, strings, piano, harp, marimba, timpani). Notes are snapped to
-sixteenths, or to twelfths of a beat when the piece has triplets. A part whose notes overlap is written as several
-lines of notation (an array). Not carried over: tempo changes (the first tempo is used throughout), dynamics, and
-the percussion channel.
+sixteenths, or to a finer step when the piece needs it. A part whose notes overlap is written as several lines of
+notation (an array). Tempo changes in the file are kept. Not carried over: dynamics and the percussion channel.
 
 A composition being in the public domain does not make every MIDI file of it free to use: check the licence of the
 file itself, and credit it where the licence asks for that.

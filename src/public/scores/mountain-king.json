@@ -3,7 +3,27 @@
   "title": "In the Hall of the Mountain King",
   "composer": "Edvard Grieg",
   "credit": "Score typeset by Coyau for the Mutopia Project, public domain",
-  "bpm": 138,
+  "bpm": 108,
+  "tempo": [
+    {
+      "beat": 0,
+      "bpm": 108
+    },
+    {
+      "beat": 68,
+      "bpm": 108,
+      "ramp": true
+    },
+    {
+      "beat": 196,
+      "bpm": 154,
+      "ramp": true
+    },
+    {
+      "beat": 292,
+      "bpm": 200
+    }
+  ],
   "beatsPerBar": 4,
   "bars": 88,
   "parts": [

@@ -37,7 +37,9 @@ class OrchestraConductor extends HTMLElement {
     scoreSelect.addEventListener('change', () => room.send({ type: 'score', scoreId: scoreSelect.value }));
     setSelect.addEventListener('change', () => room.send({ type: 'set', setId: setSelect.value }));
     checkButton.addEventListener('click', () => room.send({ type: 'check' }));
-    startButton.addEventListener('click', () => room.send({ type: 'start', leadMs: Number($('[data-lead]').value) }));
+    startButton.addEventListener('click', () =>
+      room.send({ type: 'start', leadMs: Number($('[data-lead]').value), rate: Number($('[data-rate]').value) }),
+    );
     stopButton.addEventListener('click', () => room.send({ type: 'stop' }));
     $('[data-unlock]').addEventListener('click', () => performer.unlock());
     monitor.addEventListener('change', async () => {
