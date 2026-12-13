@@ -64,12 +64,13 @@ class OrchestraConductor extends HTMLElement {
         ready: cell(row),
         sounds: cell(row),
         audio: cell(row),
-        sync: cell(row),
-        offset: cell(row, 'num'),
-        rtt: cell(row, 'num'),
-        jitter: cell(row, 'num'),
-        latency: cell(row, 'num'),
-        trim: cell(row, 'trim'),
+        // everything about timing stays together when the row is laid out as a card
+        sync: cell(row, 'timing'),
+        offset: cell(row, 'num timing'),
+        rtt: cell(row, 'num timing'),
+        jitter: cell(row, 'num timing'),
+        latency: cell(row, 'num timing'),
+        trim: cell(row, 'trim timing'),
       };
       const trim = document.createElement('input');
       trim.type = 'number';

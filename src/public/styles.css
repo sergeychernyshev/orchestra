@@ -798,19 +798,30 @@ orchestra-screen .credit {
     clip-path: inset(50%);
   }
 
+  /* first line: who, which part, are they ready; second line: everything about timing */
   tbody tr {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
-    gap: 0.5rem 0.75rem;
+    display: flex;
+    flex-wrap: wrap;
     align-items: end;
-    padding: 0.75rem 0;
+    gap: 0.35rem 1rem;
+    padding: 0.6rem 0;
     border-bottom: 1px solid var(--border);
+  }
+
+  tbody tr::after {
+    content: '';
+    flex-basis: 100%;
+    order: 1;
   }
 
   tbody td {
     padding: 0;
     border: 0;
     min-width: 0;
+  }
+
+  tbody td.timing {
+    order: 2;
   }
 
   tbody td[data-label]::before {
@@ -823,13 +834,15 @@ orchestra-screen .credit {
 
   tbody td.num {
     text-align: left;
+    min-width: 4.5rem;
   }
 
   tbody td.name {
-    grid-column: 1 / -1;
+    flex: 1 1 8rem;
+    align-self: center;
     width: auto;
     min-width: 0;
-    max-width: none;
+    max-width: 16rem;
     font-size: 1.05rem;
   }
 
@@ -838,18 +851,11 @@ orchestra-screen .credit {
     display: none;
   }
 
-  tbody td.parts-cell,
-  tbody td.trim,
-  .empty td {
-    grid-column: 1 / -1;
-  }
-
   tbody td.trim {
-    white-space: normal;
+    margin-left: auto;
   }
 
-  tbody td.parts-cell .parts {
-    justify-content: flex-start;
-    margin: 0;
+  .empty td {
+    flex-basis: 100%;
   }
 }
