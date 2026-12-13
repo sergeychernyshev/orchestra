@@ -28,13 +28,16 @@ class OrchestraPlayer extends HTMLElement {
 
     const form = $('[data-join]');
     const stage = $('[data-stage]');
-    form.elements.name.value = localStorage.getItem(NAME_KEY) ?? '';
+    // The server pre-fills the name from a cookie; this covers devices that only have the older local copy.
+    if (!form.elements.name.value) form.elements.name.value = localStorage.getItem(NAME_KEY) ?? '';
 
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const name = form.elements.name.value.trim();
       if (!name) return;
       localStorage.setItem(NAME_KEY, name);
+      // remembered for a year, so the field is already filled in the next time this device opens any room
+      document.cookie = `name=${encodeURIComponent(name)}; Path=/; Max-Age=31536000; SameSite=Lax`;
       joined = true;
       form.hidden = true;
       stage.hidden = false;

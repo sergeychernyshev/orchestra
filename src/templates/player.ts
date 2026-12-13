@@ -4,7 +4,7 @@ import { SET_META } from '../sets';
 import { curtain, esc, layout, setCredit } from './layout';
 import { icon } from './icons';
 
-export function renderPlayer(roomId: string, state: RoomState, score: Score): string {
+export function renderPlayer(roomId: string, state: RoomState, score: Score, name = ''): string {
   return layout({
     title: `Orchestra ${roomId}`,
     module: '/js/player.js',
@@ -22,7 +22,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
 
         <form data-join class="card">
           <label for="name">Your name</label>
-          <input id="name" name="name" maxlength="40" autocomplete="nickname" required />
+          <input id="name" name="name" maxlength="40" autocomplete="nickname" value="${esc(name)}" required />
           <button class="primary">Join the orchestra</button>
           <p class="hint">Turn your volume up. Keep this page open — your phone is the instrument.</p>
         </form>
