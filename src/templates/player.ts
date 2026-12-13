@@ -1,6 +1,6 @@
 import { RoomState } from '../do';
 import { Score, SCORE_META } from '../scores';
-import { esc, layout } from './layout';
+import { curtain, esc, layout } from './layout';
 import { icon } from './icons';
 
 export function renderPlayer(roomId: string, state: RoomState, score: Score): string {
@@ -55,6 +55,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
 
         <noscript><p class="error">This page needs JavaScript to keep time and make sound.</p></noscript>
       </main>
-    </orchestra-player>`,
+    </orchestra-player>
+    ${curtain(false)}`,
   });
 }

@@ -1,6 +1,6 @@
 import { RoomState } from '../do';
 import { SCORE_META } from '../scores';
-import { esc, joinQr, layout } from './layout';
+import { curtain, esc, joinQr, layout } from './layout';
 
 export const playersLabel = (count: number) => (count === 1 ? 'player' : 'players');
 
@@ -31,6 +31,7 @@ export function renderScreen(roomId: string, joinUrl: string, state: RoomState, 
         </div>
         <progress data-progress value="0" max="1" hidden></progress>
       </div>
-    </orchestra-screen>`,
+    </orchestra-screen>
+    ${curtain(false)}`,
   });
 }

@@ -7,12 +7,12 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
 
   return layout({
     title: `Conducting ${roomId}`,
-    module: '/js/conductor.js',
+    module: state.closed ? undefined : '/js/conductor.js',
     icons: true,
     bodyClass: 'conductor',
     data: { roomId, token, state, scores: SCORE_META },
     body: `
-    <orchestra-conductor>
+    <orchestra-conductor${state.closed ? ' class="closed"' : ''}>
       <header>
         <a href="/" class="brand">Orchestra</a>
         <span class="room-code">${esc(roomId)}</span>
@@ -20,6 +20,11 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
       </header>
 
       <main>
+        <section class="card" data-closed${state.closed ? '' : ' hidden'}>
+          <h2>This room is closed</h2>
+          <p>Everyone has been disconnected and thanked. <a href="/">Create a new room</a> for the next concert.</p>
+        </section>
+
         <section class="card invite">
           <div class="qr" role="img" aria-label="QR code to join the room">${qrSvg}</div>
           <div>
@@ -104,6 +109,17 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
             for a device that is audibly off, press its <strong>Test</strong> button to hear it against this device alone, then raise its
             compensation if it is late (Bluetooth speakers usually are) or lower it if it is early, and test again.
           </p>
+        </section>
+      
+        <section class="card end">
+          <div>
+            <h2>After the concert</h2>
+            <p class="hint">
+              Closing the room disconnects every device, draws a curtain with a thank-you on the players' screens, and lets their phones
+              stop keeping time, audio and the screen awake. It cannot be reopened.
+            </p>
+          </div>
+          <button type="button" data-close class="danger">Close room</button>
         </section>
       </main>
     </orchestra-conductor>`,

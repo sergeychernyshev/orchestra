@@ -30,6 +30,11 @@ custom elements (`<orchestra-player>`, `<orchestra-conductor>`); there is no fra
 6. **Start** schedules the piece a few seconds in the future in server time. Every device converts that to its own
    audio clock and plays its part. Late joiners and reconnecting devices drop in mid-piece at the right place.
 
+7. **Close room** ends the session: every connection is dropped, players' screens draw a curtain with a thank-you,
+   and each device closes its audio, stops its timers and releases the screen wake lock. The room's Durable Object
+   is left with no sockets or alarms and can be evicted; a closed room cannot be reopened, and anyone opening it
+   later gets the curtain as a static page with no script.
+
 The conductor page links to a **big-screen view** (`/ABC-123/screen`) to project behind you: the join QR code and
 address, the number of players who have joined, and the countdown and bar position during the piece. It is public and
 read-only.
@@ -64,7 +69,7 @@ spaced pattern over the recording; a device that is not clearly heard is left un
 - **An alarm** returns the room to idle when the piece ends.
 
 Messages are JSON with a `type`: `sync`, `hello`, `part`, `status` from players; `assign`, `trim`, `chirp`, `score`, `check`, `start`,
-`stop` from the conductor; `welcome`, `state`, `you`, `roster`, `player`, `left`, `check` from the room.
+`stop`, `close` from the conductor; `welcome`, `state`, `you`, `roster`, `player`, `left`, `check` from the room.
 
 ## Scores and sounds
 

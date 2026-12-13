@@ -19,6 +19,7 @@ class OrchestraConductor extends HTMLElement {
     let state = data.state;
     const players = new Map(); // id -> { info, row }
     let playingKey = null;
+    let ended = false;
 
     const score = () => data.scores.find((s) => s.id === state.scoreId);
 
@@ -265,6 +266,19 @@ class OrchestraConductor extends HTMLElement {
     });
     room.addEventListener('check', (e) => runCheck(performer, clock, e.detail));
     room.addEventListener('close', () => update());
+    room.addEventListener('ended', () => {
+      ended = true;
+      performer.shutdown();
+      this.classList.add('closed');
+      $('[data-closed]').hidden = false;
+      $('[data-conn]').textContent = 'closed';
+    });
+
+    $('[data-close]').addEventListener('click', () => {
+      const count = players.size;
+      const who = count ? `${count} player${count === 1 ? '' : 's'}` : 'everyone';
+      if (confirm(`Close the room? This disconnects ${who} and cannot be undone.`)) room.send({ type: 'close' });
+    });
     clock.addEventListener('update', () => update());
     performer.addEventListener('change', () => update());
 
@@ -288,6 +302,7 @@ class OrchestraConductor extends HTMLElement {
     };
 
     function update() {
+      if (ended) return;
       reconcile();
 
       const playing = Boolean(state.playback);
@@ -323,6 +338,7 @@ class OrchestraConductor extends HTMLElement {
     }
 
     const frame = () => {
+      if (ended) return;
       const count = players.size;
       renderNow(this, {
         playback: state.playback,

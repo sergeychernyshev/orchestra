@@ -94,3 +94,9 @@ export function renderParts(container, score, { primary = null, extra = [], enab
     button.title = `${part.name} · ${part.instrument} (${note})`;
   }
 }
+
+/** The room has closed: draw the curtain over the page. */
+export function showCurtain() {
+  const curtain = document.querySelector('[data-curtain]');
+  if (curtain) curtain.hidden = false;
+}

@@ -5,7 +5,7 @@ import { DEFAULT_SCORE_ID, getScore, Score, scoreDurationMs } from './scores';
 export type Playback = { scoreId: string; bpm: number; startAt: number; endAt: number };
 
 /** Room state shared with every connected client and used for server-side rendering. */
-export type RoomState = { scoreId: string; playback: Playback | null };
+export type RoomState = { scoreId: string; playback: Playback | null; closed: boolean };
 
 /** What every player's device reports about itself so the conductor can judge readiness. */
 export type PlayerStatus = {
@@ -46,6 +46,7 @@ type Attachment = {
 const LEAD_MIN_MS = 2_000;
 const LEAD_MAX_MS = 20_000;
 const CLOSE_REPLACED = 4000;
+const CLOSE_ENDED = 4001;
 
 const num = (value: unknown, min: number, max: number): number => {
   const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
@@ -116,8 +117,13 @@ export class OrchestraDO extends DurableObject<Env> {
     return playback.endAt > Date.now() ? playback : null;
   }
 
+  /** A closed room keeps no connections: the concert is over and devices have been told to stand down. */
+  private closed(): boolean {
+    return this.get('closed') !== null;
+  }
+
   private roomState(): RoomState {
-    return { scoreId: this.score().id, playback: this.playback() };
+    return { scoreId: this.score().id, playback: this.playback(), closed: this.closed() };
   }
 
   // ---------- RPC used by the worker for routing and server-side rendering ----------
@@ -165,6 +171,13 @@ export class OrchestraDO extends DurableObject<Env> {
     }
     if (!(await this.exists())) {
       return new Response('No such room', { status: 404 });
+    }
+    if (this.closed()) {
+      // answer with the same close code the room used, so a device that missed it stops reconnecting too
+      const { 0: client, 1: server } = new WebSocketPair();
+      server.accept();
+      server.close(CLOSE_ENDED, 'Room closed');
+      return new Response(null, { status: 101, webSocket: client });
     }
 
     const url = new URL(request.url);
@@ -484,6 +497,21 @@ export class OrchestraDO extends DurableObject<Env> {
         this.broadcast({ type: 'state', state: this.roomState() });
         return;
 
+      case 'close': {
+        // The concert is over. Dropping every connection lets this object be evicted for good, and the
+        // close code tells each device to release its audio, timers and wake lock instead of reconnecting.
+        await this.ctx.storage.deleteAlarm();
+        this.delete('playback');
+        this.put('closed', '1');
+        this.sql.exec('DELETE FROM players');
+        for (const socket of this.ctx.getWebSockets()) {
+          try {
+            socket.close(CLOSE_ENDED, 'Room closed');
+          } catch (err) {}
+        }
+        return;
+      }
+
       case 'trim': {
         // latency compensation is the conductor's call: they are the one who can hear which device is off
         for (const target of this.ctx.getWebSockets(`id:${String(message.playerId)}`)) {
@@ -542,7 +570,8 @@ export class OrchestraDO extends DurableObject<Env> {
 
   private left(ws: WebSocket) {
     const a = this.attachment(ws);
-    if (a?.role !== 'player') return;
+    // when the room closes everybody leaves at once: nothing to announce or re-deal
+    if (a?.role !== 'player' || this.closed()) return;
     // a replaced connection has a live successor with the same id: the player did not leave
     const successor = this.ctx.getWebSockets(`id:${a.id}`).some((other) => other !== ws && other.readyState === WebSocket.OPEN);
     if (successor) return;

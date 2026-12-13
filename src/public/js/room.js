@@ -2,6 +2,7 @@
 
 const SESSION_KEY = 'orchestra:session';
 const CLOSE_REPLACED = 4000;
+const CLOSE_ENDED = 4001;
 
 export class Room extends EventTarget {
   connected = false;
@@ -53,12 +54,13 @@ export class Room extends EventTarget {
       if (this.#ws !== ws) return;
       this.connected = false;
       this.#ws = null;
-      if (event.code === CLOSE_REPLACED) {
+      this.dispatchEvent(new Event('close'));
+      if (event.code === CLOSE_REPLACED || event.code === CLOSE_ENDED) {
+        // deliberate: another tab took over, or the conductor closed the room. Do not come back.
         this.#closed = true;
-        this.dispatchEvent(new Event('replaced'));
+        this.dispatchEvent(new Event(event.code === CLOSE_ENDED ? 'ended' : 'replaced'));
         return;
       }
-      this.dispatchEvent(new Event('close'));
       if (this.#closed) return;
       const delay = Math.min(5000, 500 * 2 ** this.#retry++);
       setTimeout(() => this.connect(), delay);
