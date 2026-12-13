@@ -25,6 +25,7 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
       </header>
 
       <main>
+        <p class="notice" data-flash-note role="status" hidden></p>
         <section class="card" data-closed${state.closed ? '' : ' hidden'}>
           <h2>This room is closed</h2>
           <p>Everyone has been disconnected and thanked. <a href="/">Create a new room</a> for the next concert.</p>
@@ -147,6 +148,16 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
           <button type="button" data-close class="danger">Close room</button>
         </section>
       </main>
+      <dialog class="ask" data-flash-confirm>
+        <h2>Allow flashing lights?</h2>
+        <p data-flash-sensitive hidden><strong>Someone in this room has asked their device to reduce motion.</strong></p>
+        <p>Flashing light can trigger seizures in people with photosensitive epilepsy.</p>
+        <p><strong>Ask the room out loud first.</strong> Then every player gets a question on their phone and answers anonymously. If a single person says no, flashing stays off.</p>
+        <form method="dialog" class="ask-buttons">
+          <button value="cancel" class="primary" autofocus>Keep flashing off</button>
+          <button value="ask">I have asked — ask every phone</button>
+        </form>
+      </dialog>
     </orchestra-conductor>`,
   });
 }

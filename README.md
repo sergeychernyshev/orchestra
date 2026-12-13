@@ -175,6 +175,16 @@ audience can see who is playing. "Light colours" picks the theme: one colour for
 colour that depends on the instrument (by section, rainbow, fire, ice). Both can be changed while a piece is playing.
 The themes live in `src/public/js/lights.js`.
 
+Switching light mode on always goes through the room. The conductor gets a warning and is told to ask out loud;
+then every player's phone shows a question ("Flashing lights?") that is answered anonymously. A single "no" keeps
+the lights off, and nobody is told who said it. With no objection, the lights come on when everyone has answered or
+after 30 seconds. Switching light mode off, or changing the colours while it is on, needs no question.
+
 **No flashing lights**, at the top of the conductor page, is for rooms where someone may be sensitive to flashing
-light: it switches light mode off, keeps it off, and takes the flash out of the sound check on every device. A
-device set to reduce motion never flashes or glows, whatever the conductor chose.
+light: it switches light mode off and takes the flash out of the sound check on every device.
+
+It engages by itself when a player joins whose device is set to reduce motion. The conductor is told that somebody
+asked, never who: the setting is kept on the server with the connection and sent to nobody. From then on the
+conductor can only allow flashing again by asking the room as above, and silence from a device that asks for
+reduced motion counts as a "no". A device set to reduce motion never flashes or glows itself, whatever the room
+decides.

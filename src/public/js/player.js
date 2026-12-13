@@ -45,8 +45,30 @@ class OrchestraPlayer extends HTMLElement {
       performer.unlock();
       keepAwake();
       room.send({ type: 'hello', name });
+      reportMotion();
       update();
     });
+
+    // ---------- flashing lights: this device's own setting, and the conductor's question to the room ----------
+
+    // A device that asks for reduced motion switches flashing off for the whole room. The room is told that
+    // somebody asked, never who.
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    const reportMotion = () => joined && room.send({ type: 'motion', reduced: calm.matches });
+    calm.addEventListener('change', reportMotion);
+
+    const ask = document.querySelector('[data-flash-poll]');
+    room.addEventListener('poll', (e) => {
+      if (e.detail.endsAt && joined && !ended) ask.open || ask.showModal();
+      else if (ask.open) ask.close();
+    });
+    ask.addEventListener('click', (event) => {
+      const answer = event.target.closest('[data-vote]')?.dataset.vote;
+      if (!answer) return;
+      room.send({ type: 'vote', allow: answer === 'yes' });
+      ask.close();
+    });
+    // closing it any other way (the Esc key) is not an answer: the question simply goes unanswered
 
     // ---------- part and sound settings ----------
 
@@ -87,6 +109,7 @@ class OrchestraPlayer extends HTMLElement {
       you = e.detail.you;
       applyState(e.detail.state);
       if (joined) room.send({ type: 'hello', name: localStorage.getItem(NAME_KEY) });
+      reportMotion();
     });
     room.addEventListener('state', (e) => applyState(e.detail.state));
     room.addEventListener('you', (e) => {
@@ -100,6 +123,7 @@ class OrchestraPlayer extends HTMLElement {
     // the conductor closed the room: stop everything this page was keeping alive and say goodbye
     room.addEventListener('ended', () => {
       ended = true;
+      if (ask.open) ask.close();
       clearTimeout(reportTimer);
       performer.shutdown();
       releaseAwake();

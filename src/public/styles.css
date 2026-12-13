@@ -967,3 +967,40 @@ orchestra-conductor header {
 orchestra-conductor header > * {
   flex: none;
 }
+
+/* flashing lights: the conductor's status line, and the questions put to the conductor and to the players */
+.notice {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--wood);
+  border-left: 4px solid var(--accent);
+  border-radius: 0.5rem;
+  background: var(--wood-deep);
+}
+
+.notice[data-tone='good'] {
+  border-left-color: var(--good);
+}
+
+dialog.ask {
+  width: min(28rem, calc(100vw - 2rem));
+  padding: 1.25rem;
+  border: 1px solid var(--wood);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--text);
+}
+
+dialog.ask::backdrop {
+  background: rgb(0 0 0 / 0.7);
+}
+
+dialog.ask h2 {
+  margin-top: 0;
+}
+
+.ask-buttons {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}

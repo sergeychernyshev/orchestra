@@ -73,8 +73,20 @@ type Attachment = {
   trim: number;
   joinedAt: number;
   status: PlayerStatus | null;
+  calm?: boolean; // this device asks for reduced motion; never sent to anyone
+  vote?: number; // the flashing-lights question this device said yes to; never sent to anyone
 };
 
+/** A question put to every player: may the lights flash? One "no" settles it. */
+type Poll = { id: number; endsAt: number; theme?: string }; // theme: light mode to switch on if the room agrees
+/** What the conductor is told about flashing: totals only, never who. */
+export type FlashStatus = {
+  sensitive: boolean; // somebody in the room asks their device for reduced motion
+  poll: { endsAt: number; answered: number; total: number } | null;
+  result?: 'allowed' | 'refused' | 'unanswered';
+};
+
+const POLL_MS = 30_000;
 const LEAD_MIN_MS = 2_000;
 const LEAD_MAX_MS = 20_000;
 const CLOSE_REPLACED = 4000;
@@ -297,7 +309,7 @@ export class OrchestraDO extends DurableObject<Env> {
       type: 'welcome',
       you: this.info(attachment),
       state: this.roomState(),
-      ...(attachment.role === 'conductor' ? { players: this.roster() } : {}),
+      ...(attachment.role === 'conductor' ? { players: this.roster(), flash: this.flashStatus() } : {}),
       ...(attachment.role === 'screen' ? { count: this.joinedCount() } : {}),
     });
     if (attachment.role === 'player') {
@@ -428,6 +440,75 @@ export class OrchestraDO extends DurableObject<Env> {
     this.broadcast(message, 'conductor');
   }
 
+  // ---------- flashing lights: who must not see them, and asking the room ----------
+
+  /** Players who have joined, with their private attachments. */
+  private joined(except?: WebSocket): { ws: WebSocket; a: Attachment }[] {
+    return this.ctx
+      .getWebSockets('player')
+      .filter((ws) => ws !== except && ws.readyState === WebSocket.OPEN)
+      .map((ws) => ({ ws, a: this.attachment(ws) }))
+      .filter(({ a }) => a.name);
+  }
+
+  private poll(): Poll | null {
+    const raw = this.get('poll');
+    return raw ? (JSON.parse(raw) as Poll) : null;
+  }
+
+  private flashStatus(except?: WebSocket): FlashStatus {
+    const players = this.joined(except);
+    const poll = this.poll();
+    return {
+      sensitive: players.some(({ a }) => a.calm),
+      poll: poll ? { endsAt: poll.endsAt, answered: players.filter(({ a }) => a.vote === poll.id).length, total: players.length } : null,
+    };
+  }
+
+  private tellConductorsAboutFlashing(result?: FlashStatus['result'], except?: WebSocket) {
+    this.toConductors({ type: 'flash', flash: { ...this.flashStatus(except), ...(result ? { result } : {}) } });
+  }
+
+  /** Flashing goes off for the whole room, and any question about allowing it is withdrawn. */
+  private engageNoFlash() {
+    this.put('no_flash', '1');
+    this.put('lights', LIGHTS_OFF);
+    if (this.poll()) {
+      this.delete('poll');
+      this.broadcast({ type: 'poll', endsAt: null }, 'player');
+    }
+    this.broadcast({ type: 'state', state: this.roomState() });
+  }
+
+  private async endPoll(result: NonNullable<FlashStatus['result']>, except?: WebSocket) {
+    const poll = this.poll();
+    this.delete('poll');
+    this.broadcast({ type: 'poll', endsAt: null }, 'player');
+    if (result === 'allowed') {
+      this.put('no_flash', '0');
+      if (poll?.theme) this.put('lights', poll.theme);
+      this.broadcast({ type: 'state', state: this.roomState() });
+    }
+    this.tellConductorsAboutFlashing(result, except);
+    await this.schedule();
+  }
+
+  /** The question is settled early once every player has said yes. (A "no" ends it on the spot.) */
+  private async checkPoll(except?: WebSocket) {
+    const poll = this.poll();
+    if (!poll) return;
+    const players = this.joined(except);
+    if (players.length > 0 && players.every(({ a }) => a.vote === poll.id)) await this.endPoll('allowed', except);
+    else this.tellConductorsAboutFlashing(undefined, except);
+  }
+
+  /** One alarm serves both deadlines: the end of the piece and the end of a question to the room. */
+  private async schedule() {
+    const times = [this.playback()?.endAt, this.poll()?.endsAt].filter((t): t is number => typeof t === 'number');
+    if (times.length) await this.ctx.storage.setAlarm(Math.min(...times));
+    else await this.ctx.storage.deleteAlarm();
+  }
+
   private updatePlayer(ws: WebSocket, a: Attachment, persist: boolean) {
     ws.serializeAttachment(a);
     if (persist) this.savePlayer(a);
@@ -464,7 +545,48 @@ export class OrchestraDO extends DurableObject<Env> {
           this.updatePlayer(ws, a, true);
           this.toScreens();
           this.distribute();
+          // someone who joins while the room is being asked about flashing lights is asked too
+          {
+            const poll = this.poll();
+            if (poll && a.name && a.vote !== poll.id) this.send(ws, { type: 'poll', endsAt: poll.endsAt });
+            if (poll) this.tellConductorsAboutFlashing();
+          }
           return;
+
+        case 'motion': {
+          // the device's own "reduce motion" setting, reported once its owner has joined
+          const calm = message.reduced === true;
+          if (calm === Boolean(a.calm)) return;
+          a.calm = calm;
+          ws.serializeAttachment(a);
+          // Each device switches flashing off once. If the room later agrees to allow it, this device coming
+          // back (a reload, a dropped connection) must not undo that; a different device still does.
+          const counted = new Set<string>(JSON.parse(this.get('calm_ids') ?? '[]'));
+          if (calm && !counted.has(a.id)) {
+            counted.add(a.id);
+            this.put('calm_ids', JSON.stringify([...counted]));
+            this.engageNoFlash();
+            await this.schedule();
+          } else if (!calm && counted.delete(a.id)) {
+            this.put('calm_ids', JSON.stringify([...counted]));
+          }
+          this.tellConductorsAboutFlashing();
+          return;
+        }
+
+        case 'vote': {
+          const poll = this.poll();
+          if (!poll || !a.name) return;
+          if (message.allow !== true) {
+            // one objection is enough, and nobody is told whose it was
+            await this.endPoll('refused');
+            return;
+          }
+          a.vote = poll.id;
+          ws.serializeAttachment(a);
+          await this.checkPoll();
+          return;
+        }
 
         case 'part':
           // only a device that is ready to play holds a part, so only it can swap
@@ -547,18 +669,43 @@ export class OrchestraDO extends DurableObject<Env> {
       case 'no-flash': {
         const on = message.on === true;
         if (on === this.noFlash()) return;
-        this.put('no_flash', on ? '1' : '0');
-        // light mode goes dark with it, and stays off when flashing is allowed again
-        if (on) this.put('lights', LIGHTS_OFF);
+        if (on) {
+          // light mode goes dark with it, and stays off when flashing is allowed again
+          this.engageNoFlash();
+          await this.schedule();
+          this.tellConductorsAboutFlashing();
+          return;
+        }
+        // with someone in the room who asks for reduced motion, only the room itself can allow flashing
+        if (this.flashStatus().sensitive) return;
+        this.put('no_flash', '0');
         this.broadcast({ type: 'state', state: this.roomState() });
         return;
       }
 
+      case 'flash-poll': {
+        // The conductor wants light mode on, or flashing back although someone asked for reduced motion.
+        // Either way every player is asked first.
+        const theme = isLightTheme(message.theme) ? (message.theme as string) : undefined;
+        if (this.poll() || (!theme && !this.noFlash())) return;
+        const poll: Poll = { id: Date.now(), endsAt: Date.now() + POLL_MS, ...(theme ? { theme } : {}) };
+        this.put('poll', JSON.stringify(poll));
+        if (this.joined().length === 0) {
+          // an empty room has nobody to ask
+          await this.endPoll('allowed');
+          return;
+        }
+        for (const { ws: player } of this.joined()) this.send(player, { type: 'poll', endsAt: poll.endsAt });
+        await this.schedule();
+        this.tellConductorsAboutFlashing();
+        return;
+      }
+
       case 'lights': {
-        if (this.noFlash()) return;
-        // purely visual, so it can be switched at any time, mid-performance included
+        // Switching it off or changing the colours is free, mid-performance included. Switching it on is not:
+        // that takes the room's agreement (see 'flash-poll').
         const next = isLightTheme(message.theme) ? (message.theme as string) : LIGHTS_OFF;
-        if (next === this.lights()) return;
+        if (next === this.lights() || (next !== LIGHTS_OFF && this.lights() === LIGHTS_OFF)) return;
         this.put('lights', next);
         this.broadcast({ type: 'state', state: this.roomState() });
         return;
@@ -571,14 +718,14 @@ export class OrchestraDO extends DurableObject<Env> {
         const playback: Playback = { scoreId: score.id, rate, startAt, endAt: startAt + scoreDurationMs(score, rate) + 1500 };
         this.put('playback', JSON.stringify(playback));
         // the alarm returns the room to idle when the piece is over, even if everyone is hibernating
-        await this.ctx.storage.setAlarm(playback.endAt);
+        await this.schedule();
         this.broadcast({ type: 'state', state: this.roomState() });
         return;
       }
 
       case 'stop':
-        await this.ctx.storage.deleteAlarm();
         this.delete('playback');
+        await this.schedule();
         this.broadcast({ type: 'state', state: this.roomState() });
         return;
 
@@ -587,6 +734,7 @@ export class OrchestraDO extends DurableObject<Env> {
         // close code tells each device to release its audio, timers and wake lock instead of reconnecting.
         await this.ctx.storage.deleteAlarm();
         this.delete('playback');
+        this.delete('poll');
         this.put('closed', '1');
         this.sql.exec('DELETE FROM players');
         for (const socket of this.ctx.getWebSockets()) {
@@ -638,8 +786,18 @@ export class OrchestraDO extends DurableObject<Env> {
   }
 
   async alarm() {
-    this.delete('playback');
-    this.broadcast({ type: 'state', state: this.roomState() });
+    const poll = this.poll();
+    if (poll && poll.endsAt <= Date.now()) {
+      // Time is up and nobody objected. Silence from a device that asks for reduced motion is not agreement,
+      // though: flashing comes back only if every one of those said yes.
+      const agreed = this.joined().every(({ a }) => !a.calm || a.vote === poll.id);
+      await this.endPoll(agreed ? 'allowed' : 'unanswered');
+    }
+    if (this.get('playback') && !this.playback()) {
+      this.delete('playback');
+      this.broadcast({ type: 'state', state: this.roomState() });
+    }
+    await this.schedule();
   }
 
   async webSocketClose(ws: WebSocket, code: number, reason: string, wasClean: boolean) {
@@ -662,6 +820,9 @@ export class OrchestraDO extends DurableObject<Env> {
     if (successor) return;
     this.toConductors({ type: 'left', id: a.id });
     this.toScreens(ws);
+    // the room may now be unanimous about flashing lights, or no longer have anyone who minds
+    if (this.poll()) void this.checkPoll(ws);
+    else this.tellConductorsAboutFlashing(undefined, ws);
     // the remaining players take over whatever this one was playing
     this.distribute({ except: ws });
   }
