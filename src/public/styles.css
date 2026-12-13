@@ -985,11 +985,9 @@ orchestra-conductor header > * {
   min-width: 0;
 }
 
-.choice legend {
-  padding: 0 0.5rem;
-  font-size: 1.1rem;
-  font-weight: 700;
-  color: var(--text);
+.choice h2 {
+  margin: 0;
+  font-size: 1.15rem;
 }
 
 /* until an answer is given the box stands out and says what it wants */

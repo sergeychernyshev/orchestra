@@ -175,7 +175,7 @@ audience can see who is playing. "Light colours" picks the theme: one colour for
 colour that depends on the instrument (by section, rainbow, fire, ice). Both can be changed while a piece is playing.
 The themes live in `src/public/js/lights.js`.
 
-**Everyone who opens the players' page is asked.** Above the join form: "Flashing lights?" with two options,
+**Everyone who opens the players' page is asked.** Above the join form: "Flashing lights during the concert" with two options,
 "Fine with me" and "No flashing lights, please". Neither is selected in advance and nothing is remembered on the
 device, so the question is asked again every time the page is opened. Someone who only watches can answer without
 joining; a player cannot join without answering.
