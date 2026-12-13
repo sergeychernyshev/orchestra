@@ -1,4 +1,4 @@
-import { OrchestraDO } from './do';
+import { cleanName, OrchestraDO } from './do';
 import { getScore } from './scores';
 import { serveSet } from './sets';
 import { renderLanding } from './templates/landing';
@@ -18,6 +18,17 @@ function html(body: string, status = 200): Response {
     status,
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
   });
+}
+
+/** The name this device joined with last time, from the cookie the player page sets. */
+function rememberedName(request: Request): string {
+  const match = /(?:^|;\s*)name=([^;]*)/.exec(request.headers.get('Cookie') ?? '');
+  if (!match) return '';
+  try {
+    return cleanName(decodeURIComponent(match[1]));
+  } catch {
+    return '';
+  }
 }
 
 function randomRoomId(): string {
@@ -97,7 +108,7 @@ export default {
       if (parts.length === 1) {
         const state = await stub.getState();
         if (state.closed) return html(renderClosed(roomId));
-        return html(renderPlayer(roomId, state, getScore(state.scoreId)!));
+        return html(renderPlayer(roomId, state, getScore(state.scoreId)!, rememberedName(request)));
       }
 
       // Big-screen view to project behind the conductor: QR code and head count, nothing secret

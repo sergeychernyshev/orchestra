@@ -19,7 +19,7 @@ export type InstrumentSet = {
 
 export type SetMeta = Omit<InstrumentSet, 'instruments'>;
 
-export const DEFAULT_SET_ID = 'builtin';
+export const DEFAULT_SET_ID = 'fluid';
 
 const NOTE_NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
@@ -56,20 +56,20 @@ function soundfont(id: string, folder: string): Instruments {
 
 export const SETS: InstrumentSet[] = [
   {
-    id: DEFAULT_SET_ID,
-    name: 'Synthesised (small, built in)',
-    credit: 'Generated for this project',
-    license: '',
-    licenseUrl: '',
-    instruments: builtin,
-  },
-  {
     id: 'fluid',
     name: 'FluidR3 sound font',
     credit: 'FluidR3 GM by Frank Wen, rendered by Benjamin Gleitzman',
     license: 'CC BY 3.0',
     licenseUrl: 'https://creativecommons.org/licenses/by/3.0/',
     instruments: soundfont('fluid', 'FluidR3_GM'),
+  },
+  {
+    id: 'builtin',
+    name: 'Synthesised (small, built in)',
+    credit: 'Generated for this project',
+    license: '',
+    licenseUrl: '',
+    instruments: builtin,
   },
   {
     id: 'musyng',

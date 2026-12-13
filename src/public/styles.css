@@ -1,15 +1,22 @@
 :root {
-  color-scheme: dark light;
-  --bg: light-dark(#f6f3ee, #14111f);
-  --surface: light-dark(#ffffff, #1e1a2e);
-  --border: light-dark(#ddd6ca, #35304a);
-  --text: light-dark(#1d1a26, #f1eef8);
-  --muted: light-dark(#6a6478, #a49dba);
-  --accent: light-dark(#8a5a00, #f4c15d);
-  --accent-ink: light-dark(#ffffff, #1b1730);
-  --good: light-dark(#17703b, #6fdc9a);
-  --ok: light-dark(#8a5a00, #f4c15d);
-  --poor: light-dark(#b3261e, #ff8a80);
+  /* Always dark, whatever the device prefers: the lights are down for a concert, and a screen should glow
+     no more than it needs to. */
+  color-scheme: dark;
+  /* A dark room: black backgrounds. Colour comes only from the instruments — brass for what matters most,
+     dark wood for the things you touch. */
+  --bg: #0d0d0d;
+  --surface: #1a1a1a;
+  --border: #333333;
+  --text: #f2f2f2;
+  --muted: #a3a3a3;
+  --accent: #c9a24a;
+  --accent-ink: #141414;
+  --wood: #6b4227;
+  --wood-deep: #2e1b10;
+  --good: #6fdc9a;
+  --ok: #c9a24a;
+  --poor: #ff8a80;
+  --danger: #8f3520;
   font-family: system-ui, sans-serif;
   line-height: 1.45;
 }
@@ -73,7 +80,7 @@ main {
 }
 
 .conductor main {
-  max-width: 68rem;
+  max-width: 84rem;
 }
 
 h1 {
@@ -149,6 +156,13 @@ input[type='range'] {
   accent-color: var(--accent);
 }
 
+/* buttons and menus are the wooden parts: the things a hand reaches for */
+button,
+select {
+  background: var(--wood-deep);
+  border-color: var(--wood);
+}
+
 button {
   cursor: pointer;
   font-weight: 600;
@@ -166,9 +180,9 @@ button.primary {
 }
 
 button.danger {
-  background: var(--poor);
-  border-color: var(--poor);
-  color: var(--accent-ink);
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--text);
 }
 
 button.link {
@@ -254,6 +268,7 @@ form[data-join] {
   gap: 0.1rem;
   padding: 0.6rem 0.25rem;
   background: var(--surface);
+  border-color: var(--border);
   line-height: 1.2;
 }
 
@@ -271,7 +286,8 @@ form[data-join] {
 }
 
 .part[data-state='extra'] {
-  border-color: var(--text);
+  background: var(--wood-deep);
+  border-color: var(--wood);
 }
 
 .part[data-state='primary'] {
@@ -401,11 +417,13 @@ details[open] summary {
 /* conductor */
 .invite {
   display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
   align-items: center;
 }
 
 .qr {
+  display: block;
   flex: 0 0 8rem;
   background: #fff;
   border-radius: 0.5rem;
@@ -442,7 +460,10 @@ details[open] summary {
 
 .controls .buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
+  /* three buttons need more room than one select: give them a row of their own */
+  grid-column: 1 / -1;
 }
 
 .controls .buttons button {
@@ -453,6 +474,11 @@ details[open] summary {
 .controls > .hint {
   grid-column: 1 / -1;
   margin: 0;
+}
+
+/* grid children refuse to shrink below their content unless told to: without this a wide table widens the page */
+main > * {
+  min-width: 0;
 }
 
 .table-wrap {
@@ -486,6 +512,12 @@ th {
 
 td.name {
   font-weight: 600;
+  /* a fixed column: a long name must not push the rest of the table around */
+  width: 11rem;
+  min-width: 11rem;
+  max-width: 11rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 td select {
@@ -520,59 +552,76 @@ td select {
   color: var(--poor);
 }
 
-/* big-screen view projected behind the conductor */
+/* big-screen view projected behind the conductor: everything fits one screen, nothing scrolls */
 orchestra-screen {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 4vw;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 3vh 4vw;
   align-items: center;
-  min-height: 100vh;
-  padding: 4vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: 3vh 4vw;
+}
+
+.screen-join {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+
+.screen-join p {
+  margin: 0;
+}
+
+.screen-lede {
+  font-size: min(2.2vw, 4vh);
+  color: var(--muted);
+}
+
+.screen-url {
+  /* sized from the address's length so it always fits on one line (a monospace character is 0.6em wide) */
+  font:
+    700 min(6vw, 11vh, 92vw / (var(--chars) * 0.61)) ui-monospace,
+    monospace;
+  color: var(--accent);
+  white-space: nowrap;
 }
 
 .screen-qr {
-  background: #fff;
-  border-radius: 1.5vw;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-width: 0;
   line-height: 0;
-  max-width: 84vh;
-  width: 100%;
-  justify-self: center;
 }
 
 .screen-qr svg {
-  width: 100%;
+  /* as large a square as the space allows, whichever of width and height runs out first */
+  width: auto;
   height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1;
+  background: #fff;
+  border-radius: 1.5vw;
 }
 
 .screen-info {
   display: grid;
-  gap: 3vh;
+  gap: 2vh;
 }
 
 .screen-info p {
   margin: 0;
 }
 
-.screen-lede {
-  font-size: 2.2vw;
-  color: var(--muted);
-}
-
-.screen-url {
-  font:
-    700 3.2vw ui-monospace,
-    monospace;
-  color: var(--accent);
-  overflow-wrap: anywhere;
-}
-
 .screen-count {
-  font-size: 4vw;
+  font-size: min(4vw, 7vh);
   color: var(--muted);
 }
 
 .screen-count strong {
-  font-size: 14vw;
+  font-size: min(14vw, 24vh);
   line-height: 1;
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -580,34 +629,31 @@ orchestra-screen {
 
 .screen .now {
   min-height: 0;
-  padding: 2vw;
+  padding: min(2vw, 3vh);
   justify-items: start;
   text-align: left;
 }
 
 .screen .now strong {
-  font-size: 3vw;
+  font-size: min(3vw, 5.5vh);
 }
 
 .screen .now span {
-  font-size: 1.8vw;
+  font-size: min(1.8vw, 3.3vh);
 }
 
 .screen .now[data-mode='countdown'] strong {
-  font-size: 8vw;
+  font-size: min(8vw, 13vh);
 }
 
 .screen .now[data-mode='playing'] span {
-  font-size: 3vw;
+  font-size: min(3vw, 5.5vh);
 }
 
 @media (orientation: portrait) {
   orchestra-screen {
     grid-template-columns: 1fr;
-  }
-
-  .screen-qr {
-    max-width: 60vh;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
   }
 }
 
@@ -635,6 +681,7 @@ td.trim button {
 /* closing the room */
 .card.end {
   display: flex;
+  flex-wrap: wrap;
   gap: 1rem;
   align-items: center;
   justify-content: space-between;
@@ -724,7 +771,7 @@ orchestra-conductor.closed main > :not([data-closed]) {
   font-size: 0.8rem;
   color: var(--muted);
   text-align: center;
-  margin: 1.5rem 0 0;
+  margin: 0;
 }
 
 .credit a {
@@ -733,7 +780,99 @@ orchestra-conductor.closed main > :not([data-closed]) {
 
 orchestra-screen .credit {
   grid-column: 1 / -1;
-  align-self: end;
-  font-size: 1.3vw;
+  font-size: min(1.5vw, 3vh);
   margin: 0;
+}
+
+/* the test-note button sits directly under the "ready" box on a player's phone */
+.test {
+  margin: 0;
+}
+
+.test button {
+  width: 100%;
+}
+
+/*
+ * The players table has eleven columns. Where its card is too narrow for them, each player becomes a small
+ * card instead: name and parts on top, the readings as labelled values, the compensation controls below.
+ */
+.table-wrap {
+  container-type: inline-size;
+}
+
+@container (max-width: 76rem) {
+  table,
+  tbody {
+    display: block;
+  }
+
+  thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* first line: who, which part, are they ready; second line: everything about timing */
+  tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.35rem 1rem;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  tbody tr::after {
+    content: '';
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  tbody td {
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+
+  tbody td.timing {
+    order: 2;
+  }
+
+  tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  tbody td.num {
+    text-align: left;
+    min-width: 4.5rem;
+  }
+
+  tbody td.name {
+    flex: 1 1 8rem;
+    align-self: center;
+    width: auto;
+    min-width: 0;
+    max-width: 16rem;
+    font-size: 1.05rem;
+  }
+
+  tbody td.name::before,
+  tbody td.parts-cell::before {
+    display: none;
+  }
+
+  tbody td.trim {
+    margin-left: auto;
+  }
+
+  .empty td {
+    flex-basis: 100%;
+  }
 }

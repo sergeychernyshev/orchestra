@@ -8,6 +8,7 @@ export const playersLabel = (count: number) => (count === 1 ? 'player' : 'player
 /** Projector view: join instructions and the size of the orchestra, readable from the back of the room. */
 export function renderScreen(roomId: string, joinUrl: string, state: RoomState, count: number): string {
   const score = SCORE_META.find((s) => s.id === state.scoreId)!;
+  const shownUrl = joinUrl.replace(/^https?:\/\//, '');
 
   return layout({
     title: `Orchestra ${roomId}`,
@@ -16,12 +17,14 @@ export function renderScreen(roomId: string, joinUrl: string, state: RoomState, 
     data: { roomId, state, count, scores: SCORE_META, sets: SET_META },
     body: `
     <orchestra-screen>
+      <div class="screen-join" style="--chars: ${shownUrl.length}">
+        <p class="screen-lede">Join the orchestra — your phone is the instrument</p>
+        <p class="screen-url">${esc(shownUrl)}</p>
+      </div>
+
       <div class="screen-qr" role="img" aria-label="QR code to join the room">${joinQr(joinUrl)}</div>
 
       <div class="screen-info">
-        <p class="screen-lede">Join the orchestra — your phone is the instrument</p>
-        <p class="screen-url">${esc(joinUrl.replace(/^https?:\/\//, ''))}</p>
-
         <p class="screen-count" aria-live="polite">
           <strong data-count>${count}</strong> <span data-count-label>${playersLabel(count)}</span>
         </p>

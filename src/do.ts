@@ -3,6 +3,26 @@ import { DEFAULT_SCORE_ID, getScore, Score, scoreDurationMs } from './scores';
 import { DEFAULT_SET_ID, getSet } from './sets';
 
 /** Scheduled performance: everything is expressed in server time (ms since epoch). */
+const NAME_LENGTH = 40;
+
+/**
+ * Players type their own names and everybody's ends up on the conductor's screen, so keep them to plain,
+ * single-line text: no control or invisible characters, no direction overrides, no stacks of combining marks.
+ */
+export function cleanName(input: unknown): string {
+  const text = (typeof input === 'string' ? input : '')
+    .normalize('NFC')
+    // joiners (U+200C, U+200D) stay: emoji such as families and some scripts are built with them
+    .replace(/(?![\u200C\u200D])[\p{Cc}\p{Cf}\p{Co}\p{Cn}\p{Zl}\p{Zp}]/gu, ' ')
+    .replace(/(\p{M}{2})\p{M}+/gu, '$1')
+    .replace(/\s+/gu, ' ')
+    .trim();
+  // cut by character, not by UTF-16 unit, so an emoji is never left split in half
+  const name = [...text].slice(0, NAME_LENGTH).join('').trim();
+  // a name nobody can see is no name
+  return /[^\s\u200C\u200D\p{M}]/u.test(name) ? name : '';
+}
+
 export type Playback = { scoreId: string; bpm: number; startAt: number; endAt: number };
 
 /** Room state shared with every connected client and used for server-side rendering. */
@@ -227,7 +247,7 @@ export class OrchestraDO extends DurableObject<Env> {
       attachment = {
         role: 'player',
         id,
-        name: known?.name ?? '',
+        name: cleanName(known?.name),
         partId: null,
         extra: [],
         pref: known?.part_id ?? null,
@@ -410,9 +430,7 @@ export class OrchestraDO extends DurableObject<Env> {
     if (a.role === 'player') {
       switch (message.type) {
         case 'hello':
-          a.name = String(message.name ?? '')
-            .trim()
-            .slice(0, 40);
+          a.name = cleanName(message.name);
           this.updatePlayer(ws, a, true);
           this.toScreens();
           this.distribute();

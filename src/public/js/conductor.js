@@ -47,9 +47,12 @@ class OrchestraConductor extends HTMLElement {
 
     // ---------- roster ----------
 
+    // each cell carries its column's heading, shown when the table is laid out as cards on narrow screens
+    const headings = [...roster.closest('table').querySelectorAll('thead th')].map((th) => th.textContent);
     const cell = (row, className = '') => {
       const td = row.insertCell();
       td.className = className;
+      td.dataset.label = headings[td.cellIndex] ?? '';
       return td;
     };
 
@@ -57,16 +60,17 @@ class OrchestraConductor extends HTMLElement {
       const row = roster.insertRow();
       const cells = {
         name: cell(row, 'name'),
-        part: cell(row),
+        part: cell(row, 'parts-cell'),
         ready: cell(row),
         sounds: cell(row),
         audio: cell(row),
-        sync: cell(row),
-        offset: cell(row, 'num'),
-        rtt: cell(row, 'num'),
-        jitter: cell(row, 'num'),
-        latency: cell(row, 'num'),
-        trim: cell(row, 'trim'),
+        // everything about timing stays together when the row is laid out as a card
+        sync: cell(row, 'timing'),
+        offset: cell(row, 'num timing'),
+        rtt: cell(row, 'num timing'),
+        jitter: cell(row, 'num timing'),
+        latency: cell(row, 'num timing'),
+        trim: cell(row, 'trim timing'),
       };
       const trim = document.createElement('input');
       trim.type = 'number';
@@ -117,6 +121,7 @@ class OrchestraConductor extends HTMLElement {
       entry.auto.disabled = Boolean(state.playback) || calibrating || !isReady(info);
       const s = info.status;
       cells.name.textContent = info.name || '(joining…)';
+      cells.name.title = info.name; // long names are cut short by the column; hovering shows the whole name
 
       // a player who is still joining holds no part yet; picking one here reserves it for them
       renderParts(tiles, score(), { primary: info.partId, extra: info.extra });

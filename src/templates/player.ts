@@ -4,7 +4,7 @@ import { SET_META } from '../sets';
 import { curtain, esc, layout, setCredit } from './layout';
 import { icon } from './icons';
 
-export function renderPlayer(roomId: string, state: RoomState, score: Score): string {
+export function renderPlayer(roomId: string, state: RoomState, score: Score, name = ''): string {
   return layout({
     title: `Orchestra ${roomId}`,
     module: '/js/player.js',
@@ -22,7 +22,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
 
         <form data-join class="card">
           <label for="name">Your name</label>
-          <input id="name" name="name" maxlength="40" autocomplete="nickname" required />
+          <input id="name" name="name" maxlength="40" autocomplete="nickname" value="${esc(name)}" required />
           <button class="primary">Join the orchestra</button>
           <p class="hint">Turn your volume up. Keep this page open — your phone is the instrument.</p>
         </form>
@@ -43,6 +43,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
             <span data-now-detail></span>
           </div>
           <progress data-progress value="0" max="1" hidden></progress>
+          <p class="test"><button type="button" data-test>Play a test note</button></p>
 
           <ul class="checks">
             <li data-check="connection">Connection <span></span></li>
@@ -51,7 +52,6 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
             <li data-check="audio">Audio <span></span></li>
           </ul>
 
-          <p><button type="button" data-test>Play a test note</button></p>
         </section>
 
         <noscript><p class="error">This page needs JavaScript to keep time and make sound.</p></noscript>

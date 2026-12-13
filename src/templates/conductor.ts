@@ -27,10 +27,10 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
         </section>
 
         <section class="card invite">
-          <div class="qr" role="img" aria-label="QR code to join the room">${qrSvg}</div>
+          <a class="qr" href="${esc(joinUrl)}" target="_blank" rel="noopener" aria-label="QR code to join the room; opens the players' page in a new tab">${qrSvg}</a>
           <div>
             <h2>Players join at</h2>
-            <p class="join-url"><a href="${esc(joinUrl)}">${esc(joinUrl.replace(/^https?:\/\//, ''))}</a></p>
+            <p class="join-url"><a href="${esc(joinUrl)}" target="_blank" rel="noopener">${esc(joinUrl.replace(/^https?:\/\//, ''))}</a></p>
             <p class="hint">Bookmark this page: its address is your conductor's key to room ${esc(roomId)}.</p>
             <p class="hint"><a href="/${esc(roomId)}/screen" target="_blank" rel="noopener">Open the big-screen view</a> to project the QR code and player count behind you.</p>
           </div>
