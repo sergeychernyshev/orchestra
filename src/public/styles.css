@@ -1,15 +1,17 @@
 :root {
-  color-scheme: dark light;
-  --bg: light-dark(#f6f3ee, #14111f);
-  --surface: light-dark(#ffffff, #1e1a2e);
-  --border: light-dark(#ddd6ca, #35304a);
-  --text: light-dark(#1d1a26, #f1eef8);
-  --muted: light-dark(#6a6478, #a49dba);
-  --accent: light-dark(#8a5a00, #f4c15d);
-  --accent-ink: light-dark(#ffffff, #1b1730);
-  --good: light-dark(#17703b, #6fdc9a);
-  --ok: light-dark(#8a5a00, #f4c15d);
-  --poor: light-dark(#b3261e, #ff8a80);
+  /* Always dark, whatever the device prefers: the lights are down for a concert, and a screen should glow
+     no more than it needs to. */
+  color-scheme: dark;
+  --bg: #0d0d0d;
+  --surface: #1a1a1a;
+  --border: #333333;
+  --text: #f2f2f2;
+  --muted: #a3a3a3;
+  --accent: #f4c15d;
+  --accent-ink: #141414;
+  --good: #6fdc9a;
+  --ok: #f4c15d;
+  --poor: #ff8a80;
   font-family: system-ui, sans-serif;
   line-height: 1.45;
 }
