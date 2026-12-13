@@ -24,6 +24,7 @@ class OrchestraConductor extends HTMLElement {
     const score = () => data.scores.find((s) => s.id === state.scoreId);
 
     const scoreSelect = $('[data-score]');
+    const setSelect = $('[data-set]');
     const monitor = $('[data-monitor]');
     const checkButton = $('[data-check]');
     const startButton = $('[data-start]');
@@ -34,6 +35,7 @@ class OrchestraConductor extends HTMLElement {
     // ---------- controls ----------
 
     scoreSelect.addEventListener('change', () => room.send({ type: 'score', scoreId: scoreSelect.value }));
+    setSelect.addEventListener('change', () => room.send({ type: 'set', setId: setSelect.value }));
     checkButton.addEventListener('click', () => room.send({ type: 'check' }));
     startButton.addEventListener('click', () => room.send({ type: 'start', leadMs: Number($('[data-lead]').value) }));
     stopButton.addEventListener('click', () => room.send({ type: 'stop' }));
@@ -240,9 +242,8 @@ class OrchestraConductor extends HTMLElement {
     // ---------- room events ----------
 
     const applyState = (next) => {
-      const scoreChanged = next.scoreId !== state.scoreId;
       state = next;
-      if (scoreChanged || performer.score?.id !== state.scoreId) performer.load(state.scoreId);
+      performer.load(state.scoreId, state.setId);
       for (const entry of players.values()) renderRow(entry);
       update();
     };
@@ -314,6 +315,21 @@ class OrchestraConductor extends HTMLElement {
 
       scoreSelect.value = state.scoreId;
       scoreSelect.disabled = playing;
+      setSelect.value = state.setId;
+      setSelect.disabled = playing;
+      const set = data.sets.find((s) => s.id === state.setId);
+      const credit = $('[data-set-credit]');
+      credit.hidden = !set.license;
+      if (credit.dataset.set !== set.id) {
+        credit.dataset.set = set.id;
+        const link = Object.assign(document.createElement('a'), {
+          href: set.licenseUrl,
+          textContent: set.license,
+          target: '_blank',
+          rel: 'noopener',
+        });
+        credit.replaceChildren(`Sounds: ${set.credit}, `, link, '.');
+      }
       checkButton.disabled = playing || calibrating || !room.connected || list.length === 0;
       calibrateAll.disabled = playing || calibrating || !room.connected || ready === 0;
       for (const entry of players.values()) entry.auto.disabled = playing || calibrating || !isReady(entry.info);
@@ -350,7 +366,7 @@ class OrchestraConductor extends HTMLElement {
       requestAnimationFrame(frame);
     };
 
-    performer.load(state.scoreId);
+    performer.load(state.scoreId, state.setId);
     update();
     room.connect();
     requestAnimationFrame(frame);
