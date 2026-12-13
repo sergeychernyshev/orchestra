@@ -106,12 +106,12 @@ writes `src/public/scores/<id>.json` and registers it in `src/scores.ts`. Add `-
 contains first: one line per part with the instrument chosen for it. Other options (`--id`, `--bpm`, `--grid`,
 `--instrument 2=cello`, `--drop 5`) are described at the top of `scripts/import-midi.mjs`.
 
-Each track and channel of the file becomes a part, played by the closest of the sixteen instruments in
-`src/instrument-catalog.json` (woodwinds, brass, strings, piano, harp, marimba, timpani). Notes are snapped to
+Each track and channel of the file becomes a part, played by the closest of the instruments in
+`src/instrument-catalog.json` (woodwinds, brass, strings, piano, organ, harp, tuned percussion, timpani). Notes are snapped to
 sixteenths, or to a finer step when the piece needs it. A part whose notes overlap is written as several lines of
-notation (an array). Tempo changes in the file are kept. From the
-percussion channel the bass drum, snare drum, cymbals and triangle are imported, each as a part of its own; other
-drums are left out, as are dynamics.
+notation (an array). Tempo changes in the file are kept. Each drum on the percussion channel becomes a part of its own; the
+few with no counterpart here (whistles, cuica, surdo) are left out and named in a warning. Dynamics are not carried
+over.
 
 A composition being in the public domain does not make every MIDI file of it free to use: check the licence of the
 file itself, and credit it where the licence asks for that.
@@ -143,10 +143,12 @@ the others in the meantime. The choice cannot be changed while a piece is playin
 The instruments a score can use are listed in `src/instrument-catalog.json`. The sound font sets have a sound for
 each; the synthesised set has five and lends the closest one to the rest.
 
-Unpitched percussion (bass drum, snare drum, cymbals, triangle) is listed in `src/percussion-catalog.json`. Each is
-one recording from the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) orchestra (public domain,
-CC0), mirrored into the same bucket and used by every set. In a score a stroke is written as any pitch (`C4` by
-convention); the pitch is ignored.
+Unpitched percussion is listed in `src/percussion-catalog.json`: the drums, cymbals, shakers, bells and blocks of
+the [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) orchestra (public domain, CC0), one recording
+each, mirrored into the same bucket and used by every set. In a score a stroke is written as any pitch (`C4` by
+convention); the pitch is ignored. Each entry lists the General MIDI drum notes it plays when a file is imported.
+The library has no drum kit, so a few stand in: toms are tenor drums, hi-hats are a shaker (closed) and a
+suspended cymbal (open, also the ride), a hand clap is a slapstick, a side stick and castanets are claves.
 
 ## The orchestral Mountain King
 

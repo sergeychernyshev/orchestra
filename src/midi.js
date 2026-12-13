@@ -2,8 +2,8 @@
 // (scripts/import-midi.mjs) and the worker, which converts files a conductor uploads to their concert hall.
 //
 // What carries over: every pitched note of every track, its start and length (snapped to the grid), tempo
-// changes and the first time signature. What does not: dynamics, pedalling, and drums other than the bass
-// drum, snare, cymbals and triangle.
+// changes, the first time signature, and the drums that src/percussion-catalog.json has a sound for.
+// What does not: dynamics and pedalling.
 
 // what an unpitched hit is written as in a score: the pitch is ignored when it is played
 export const HIT = 60;
@@ -86,14 +86,19 @@ export function parseMidi(bytes) {
 
 // ---------- choosing instruments ----------
 
+// the General MIDI drums nothing in our percussion section stands in for, named for the warning
+const DRUM_NAMES = { 71: 'short whistle', 72: 'long whistle', 78: 'mute cuica', 79: 'open cuica', 86: 'mute surdo', 87: 'open surdo' };
+
 const GM_FAMILIES = ['Piano', 'Tuned percussion', 'Organ', 'Guitar', 'Bass', 'Strings', 'Ensemble', 'Brass', 'Reed', 'Pipe'];
 
 /** The closest of our instruments to a General MIDI program (0-based), given how high the part sits. */
 function instrumentFor(program, medianPitch) {
   const strings = medianPitch < 48 ? 'contrabass' : medianPitch < 57 ? 'cello' : medianPitch < 65 ? 'viola' : 'violin';
   if (program < 8) return 'piano';
-  if (program < 16) return 'marimba'; // celesta, glockenspiel, vibraphone, xylophone…
-  if (program < 24) return medianPitch < 55 ? 'bassoon' : 'clarinet'; // organs and accordions
+  if (program === 9 || program === 10) return 'glockenspiel'; // and the music box
+  if (program === 13) return 'xylophone';
+  if (program < 16) return 'marimba'; // celesta, vibraphone, tubular bells…
+  if (program < 24) return 'organ'; // organs, accordions, harmonica
   if (program < 32) return 'harp'; // guitars
   if (program < 40) return 'contrabass'; // basses
   if (program === 40) return 'violin';
@@ -112,7 +117,8 @@ function instrumentFor(program, medianPitch) {
   if (program === 68 || program === 69) return 'oboe';
   if (program === 70) return 'bassoon';
   if (program === 71) return 'clarinet';
-  if (program < 80) return 'flute'; // piccolo, flute, recorder, whistles
+  if (program === 72) return 'piccolo';
+  if (program < 80) return 'flute'; // flute, recorder, whistles
   if (program >= 112 && program < 120) return 'timpani'; // drums
   return strings;
 }
@@ -203,7 +209,7 @@ export function midiToScore(bytes, options = {}, catalogs) {
 
   // notes, grouped by track and channel: that is what a sequencer shows as one instrument
   const groups = new Map();
-  let percussion = 0;
+  const leftOut = new Map(); // drum note -> hits
   tracks.forEach((track, trackIndex) => {
     const sounding = new Map(); // channel:pitch -> start ticks (a stack: the same pitch can be struck again)
     const programs = new Map();
@@ -215,7 +221,7 @@ export function midiToScore(bytes, options = {}, catalogs) {
         if (event.on === undefined) continue;
         const drum = DRUM_NOTES.get(event.on);
         if (!drum) {
-          percussion++;
+          leftOut.set(event.on, (leftOut.get(event.on) ?? 0) + 1);
           continue;
         }
         if (!groups.has(drum)) groups.set(drum, { name: PERCUSSION[drum].name, program: 0, percussion: drum, notes: [] });
@@ -237,8 +243,10 @@ export function midiToScore(bytes, options = {}, catalogs) {
       }
     }
   });
-  if (percussion)
-    warnings.push(`${percussion} hits on the percussion channel were left out (only ${Object.keys(PERCUSSION).join(', ')} are available).`);
+  if (leftOut.size) {
+    const drums = [...leftOut].sort((a, b) => b[1] - a[1]).map(([note, hits]) => `${hits} × ${DRUM_NAMES[note] ?? `drum note ${note}`}`);
+    warnings.push(`Left out, because the orchestra has no such drum: ${drums.join(', ')}.`);
+  }
 
   let parts = [...groups.values()].filter((g) => g.notes.length > 0);
   if (parts.length === 0) throw new Error('The file contains no notes');

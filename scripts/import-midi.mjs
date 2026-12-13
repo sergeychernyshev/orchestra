@@ -19,7 +19,7 @@
 // The score is written to src/public/scores/<id>.json and registered in src/scores.ts.
 //
 // What carries over: every pitched note of every track, its start and length (snapped to the grid), tempo
-// changes and the first time signature. What does not: dynamics, pedalling, and drums other than the bass drum, snare, cymbals and triangle.
+// changes and the first time signature. What does not: dynamics and pedalling.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
