@@ -2,16 +2,19 @@
   /* Always dark, whatever the device prefers: the lights are down for a concert, and a screen should glow
      no more than it needs to. */
   color-scheme: dark;
-  --bg: #0d0d0d;
-  --surface: #1a1a1a;
-  --border: #333333;
-  --text: #f2f2f2;
-  --muted: #a3a3a3;
-  --accent: #f4c15d;
-  --accent-ink: #141414;
-  --good: #6fdc9a;
-  --ok: #f4c15d;
-  --poor: #ff8a80;
+  /* Dark instrument wood (ebony, walnut, mahogany) and brass, as they look in a darkened room: warm, low and
+     never glaring. */
+  --bg: #120b07;
+  --surface: #20140c;
+  --border: #4b301d;
+  --text: #e8dcc6;
+  --muted: #a8927a;
+  --accent: #c39a43;
+  --accent-ink: #1a0f07;
+  --good: #8fbf7c;
+  --ok: #c39a43;
+  --poor: #e0805f;
+  --danger: #8f3520;
   font-family: system-ui, sans-serif;
   line-height: 1.45;
 }
@@ -168,9 +171,9 @@ button.primary {
 }
 
 button.danger {
-  background: var(--poor);
-  border-color: var(--poor);
-  color: var(--accent-ink);
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--text);
 }
 
 button.link {
