@@ -331,11 +331,14 @@ class OrchestraConductor extends HTMLElement {
             ...data.instruments.map((i) => el('option', { value: i.id, selected: i.id === track.instrument }, i.name)),
           );
           instrument.setAttribute('aria-label', `Instrument for ${track.name}`);
+          // the name players see on their instrument tile; files often carry odd ones
+          const name = el('input', { name: `name-${track.number}`, value: track.name, maxLength: 24, required: true });
+          name.setAttribute('aria-label', `Name of track ${track.number}`);
           return el(
             'tr',
             {},
             el('td', {}, play),
-            el('td', { className: 'name', title: track.name }, track.name),
+            el('td', { className: 'name' }, name),
             el('td', {}, instrument),
             el('td', { className: 'num' }, String(track.notes)),
             el('td', {}, track.range),
@@ -361,6 +364,7 @@ class OrchestraConductor extends HTMLElement {
       body.set('title', fields.get('title'));
       body.set('composer', fields.get('composer'));
       body.set('drop', JSON.stringify(numbers.filter((n) => !played.includes(n))));
+      body.set('names', JSON.stringify(Object.fromEntries(numbers.map((n) => [n, fields.get(`name-${n}`)]))));
       body.set('instruments', JSON.stringify(Object.fromEntries(numbers.map((n) => [n, fields.get(`instrument-${n}`)]))));
       addButton.disabled = true;
       say(editing ? 'Saving…' : 'Adding…');

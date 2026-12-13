@@ -1134,9 +1134,14 @@ orchestra-conductor header > * {
   overflow-x: auto;
 }
 
-.tracks select {
+.tracks select,
+.tracks td.name input {
   min-height: 2.25rem;
   padding: 0.3rem 0.5rem;
+}
+
+.tracks td.name input {
+  min-width: 9rem;
 }
 
 .tracks input[type='checkbox'] {

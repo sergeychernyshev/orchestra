@@ -120,8 +120,8 @@ file itself, and credit it where the licence asks for that.
 
 The conductor can also add a MIDI file from their page ("Your own music"), without touching the repository. The
 file is posted to the Worker, which converts it with the same code (`src/midi.js`) and answers with what it found:
-the tracks and the instrument picked for each. The conductor can rename the piece, change instruments and leave
-tracks out, then adds it. It appears in the Score menu of that hall only.
+the tracks and the instrument picked for each. The conductor can rename the piece and its tracks, change instruments and
+leave tracks out, then adds it. It appears in the Score menu of that hall only.
 
 Uploaded pieces are kept in the hall's Durable Object (a `scores` table) and served to players from
 `/ABC-123/scores/<id>.json`. They are deleted when the conductor removes them or closes the hall. Limits: 1 MB per
@@ -129,9 +129,10 @@ file, 32 parts per piece, 12 pieces per hall.
 
 - `POST /ABC-123/conduct/<token>/scores?preview=1` — form field `file`; answers with the preview, keeps nothing.
 - `POST /ABC-123/conduct/<token>/scores` — `file`, plus optional `title`, `composer`, `instruments` (JSON, track
-  number to instrument id) and `drop` (JSON list of track numbers); answers `{ "id": "u-…" }`.
+  number to instrument id), `names` (JSON, track number to the name players see) and `drop` (JSON list of track
+  numbers); answers `{ "id": "u-…" }`.
 - `GET /ABC-123/conduct/<token>/scores/<id>` — the same preview, for a piece already in the hall.
-- `PUT /ABC-123/conduct/<token>/scores/<id>` — `title`, `composer`, `instruments` and `drop` as above, numbered by
+- `PUT /ABC-123/conduct/<token>/scores/<id>` — `title`, `composer`, `instruments`, `names` and `drop` as above, numbered by
   the piece's parts; answers with the piece's new id. Not while that piece is playing.
 - `DELETE /ABC-123/conduct/<token>/scores/<id>` — not while that piece is playing.
 

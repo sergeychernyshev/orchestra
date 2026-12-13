@@ -11,6 +11,35 @@ export const HIT = 60;
 // ---------- reading the file ----------
 
 /** Parses a Standard MIDI File into { division, tracks: [{ name, events: [{ tick, ... }] }] }. */
+/**
+ * MIDI files do not say what encoding their text is in. Newer ones use UTF-8; older ones use whatever the
+ * computer that wrote them used, and some have been through a program that read that as Latin-1 and saved
+ * the result as UTF-8. A name made mostly of bytes above 127 is Cyrillic (Windows-1251) far more often than
+ * a Western word made of nothing but accented letters, so that is how it is read; anything else is Latin-1.
+ */
+export function decodeText(data) {
+  let codes = [...data];
+  try {
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(data);
+    codes = Array.from(text, (char) => char.codePointAt(0));
+    // real UTF-8, unless it is the Latin-1 misreading described above: only then is every character below 256
+    if (codes.some((code) => code > 0xff) || codes.every((code) => code < 0x80)) return text;
+  } catch {
+    // not UTF-8: the bytes are the characters of some older encoding
+  }
+  const high = codes.filter((code) => code >= 0xc0 || code === 0xa8 || code === 0xb8).length;
+  const low = codes.filter((code) => (code | 0x20) >= 0x61 && (code | 0x20) <= 0x7a).length;
+  const cyrillic = high > low;
+  return codes
+    .map((code) => {
+      if (cyrillic && code >= 0xc0) return String.fromCharCode(0x410 + code - 0xc0);
+      if (cyrillic && code === 0xa8) return 'Ё';
+      if (cyrillic && code === 0xb8) return 'ё';
+      return String.fromCharCode(code);
+    })
+    .join('');
+}
+
 export function parseMidi(bytes) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let pos = 0;
@@ -59,7 +88,7 @@ export function parseMidi(bytes) {
         const size = varLength();
         const data = bytes.subarray(pos, pos + size);
         pos += size;
-        if (type === 0x03 && !track.name) track.name = new TextDecoder('latin1').decode(data).trim();
+        if (type === 0x03 && !track.name) track.name = decodeText(data).trim();
         else if (type === 0x51 && size === 3) track.events.push({ tick, tempo: (data[0] << 16) | (data[1] << 8) | data[2] });
         else if (type === 0x58 && size >= 2) track.events.push({ tick, numerator: data[0], denominator: 2 ** data[1] });
         continue;

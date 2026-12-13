@@ -40,7 +40,13 @@ const parseJson = (value: unknown): unknown => {
   }
 };
 
-type Choices = { title: string; composer: string | null; instruments: Record<number, string>; drop: number[] };
+type Choices = {
+  title: string;
+  composer: string | null;
+  instruments: Record<number, string>;
+  names: Record<number, string>;
+  drop: number[];
+};
 type Fail = { error: string; status: number };
 const NOT_SAVED = 'That file is not a piece saved from a concert hall.';
 const bad = (error: string): Fail => ({ error, status: 400 });
@@ -88,7 +94,7 @@ function readSaved(text: string, choices: Choices): UploadResult {
     if (typeof instrument !== 'string' || !CATALOGS.instruments.includes(instrument)) {
       return bad(`That file asks for an instrument the orchestra does not have ("${cleanName(part.instrument) || '?'}").`);
     }
-    const name = cleanName(part.name) || `Part ${number}`;
+    const name = choices.names[number] || cleanName(part.name) || `Part ${number}`;
     const pitches = events.map((e) => e.midi).sort((a, b) => a - b);
     const dropped = choices.drop.includes(number) || pitches.length === 0;
     tracks.push({
@@ -145,8 +151,14 @@ function choicesFrom(form: FormData | null): Choices {
   for (const [number, id] of Object.entries((parseJson(form?.get('instruments')) ?? {}) as object)) {
     if (CATALOGS.instruments.includes(id)) instruments[Number(number)] = id;
   }
+  const names: Record<number, string> = {};
+  for (const [number, name] of Object.entries((parseJson(form?.get('names')) ?? {}) as object)) {
+    const cleaned = cleanName(name);
+    if (cleaned) names[Number(number)] = cleaned;
+  }
   const dropList = parseJson(form?.get('drop'));
   return {
+    names,
     title: cleanName(form?.get('title'), TITLE_LENGTH),
     composer: form?.has('composer') ? cleanName(form.get('composer'), TITLE_LENGTH) : null,
     instruments,
@@ -187,7 +199,7 @@ export async function convertUpload(request: Request): Promise<UploadResult> {
   if (file.size > MAX_SAVED_BYTES) return tooBig;
 
   const choices = choicesFrom(form);
-  const { composer, instruments, drop } = choices;
+  const { composer, instruments, names, drop } = choices;
   const bytes = new Uint8Array(await file.arrayBuffer());
 
   // a saved piece is JSON, so it opens with a brace (after a byte-order mark or blank space, at most)
@@ -201,7 +213,7 @@ export async function convertUpload(request: Request): Promise<UploadResult> {
 
   let converted;
   try {
-    converted = midiToScore(bytes, { id: 'upload', title, composer: composer ?? '', instruments, drop }, CATALOGS);
+    converted = midiToScore(bytes, { id: 'upload', title, composer: composer ?? '', instruments, names, drop }, CATALOGS);
   } catch (err) {
     // our own messages say what is wrong with the file; anything else is a file the reader could not get through
     const known = err instanceof Error && !(err instanceof RangeError) && !(err instanceof TypeError);
