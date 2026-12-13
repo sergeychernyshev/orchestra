@@ -1,4 +1,4 @@
-import { Room, roomData } from './room.js';
+import { Room, roomData, findScore } from './room.js';
 import { ClockSync } from './clock.js';
 import { keepAwake, releaseAwake } from './audio.js';
 import { renderNow, renderCredit, renderScoreCredit, showCurtain } from './ui.js';
@@ -12,7 +12,7 @@ class OrchestraScreen extends HTMLElement {
     let state = data.state;
     let ended = false;
 
-    const score = () => data.scores.find((s) => s.id === state.scoreId);
+    const score = () => findScore(data.scores, state);
 
     const setCount = (count) => {
       this.querySelector('[data-count]').textContent = count;

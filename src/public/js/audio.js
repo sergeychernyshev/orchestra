@@ -2,6 +2,7 @@
 // at the moments the shared (server) clock says each note is due.
 
 import { parsePart } from './score.js';
+import { roomData, scoreUrl } from './room.js';
 import { tempoMap } from './tempo.js';
 
 const LOOKAHEAD_MS = 1200; // how far ahead notes are handed to the audio thread
@@ -111,7 +112,7 @@ export class Performer extends EventTarget {
       };
 
       const [score, instruments] = await Promise.all([
-        fetchOk(`/scores/${scoreId}.json`)
+        fetchOk(scoreUrl(roomData().roomId, scoreId))
           .then((r) => r.json())
           .then((v) => (step(), v)),
         fetchOk(`/sets/${setId}.json`).then((r) => r.json()),

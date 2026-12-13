@@ -1,4 +1,4 @@
-import { Room, roomData } from './room.js';
+import { Room, roomData, findScore } from './room.js';
 import { ClockSync, syncQuality } from './clock.js';
 import { Performer, runCheck } from './audio.js';
 import { renderNow, renderParts, renderCredit, renderScoreCredit, formatOffset, QUALITY_LABEL } from './ui.js';
@@ -21,7 +21,7 @@ class OrchestraConductor extends HTMLElement {
     let playingKey = null;
     let ended = false;
 
-    const score = () => data.scores.find((s) => s.id === state.scoreId);
+    const score = () => findScore(data.scores, state);
 
     const scoreSelect = $('[data-score]');
     const setSelect = $('[data-set]');
@@ -260,6 +260,154 @@ class OrchestraConductor extends HTMLElement {
 
     calibrateAll.addEventListener('click', () => calibrate([...players.keys()]));
 
+    // ---------- the conductor's own pieces: MIDI files uploaded to this hall ----------
+
+    const uploadsUrl = `/${data.roomId}/conduct/${data.token}/scores`;
+    const fileInput = $('[data-upload-file]');
+    const review = $('[data-upload-review]');
+    const trackRows = $('[data-upload-tracks]');
+    const uploadStatus = $('[data-upload-status]');
+    const uploadList = $('[data-uploads]');
+    let midiFile = null;
+
+    const say = (text, tone = '') => {
+      uploadStatus.textContent = text;
+      uploadStatus.hidden = !text;
+      uploadStatus.dataset.tone = tone;
+    };
+    const api = async (url, options) => {
+      const response = await fetch(url, options);
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error ?? 'Something went wrong. Please try again.');
+      return result;
+    };
+    const el = (tag, props = {}, ...children) => {
+      const node = Object.assign(document.createElement(tag), props);
+      node.append(...children);
+      return node;
+    };
+    const minutes = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor((ms % 60000) / 1000)).padStart(2, '0')}`;
+    const closeReview = () => {
+      midiFile = null;
+      fileInput.value = '';
+      review.hidden = true;
+      trackRows.replaceChildren();
+    };
+
+    // choosing a file shows what is in it: nothing is kept until the conductor has looked it over
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files[0];
+      closeReview();
+      if (!file) return;
+      say('Reading the file…');
+      try {
+        const body = new FormData();
+        body.set('file', file);
+        const preview = await api(`${uploadsUrl}?preview=1`, { method: 'POST', body });
+        midiFile = file;
+        review.elements.title.value = preview.title;
+        review.elements.composer.value = preview.composer;
+        $('[data-upload-summary]').textContent =
+          `${preview.bars} bars at ${preview.bpm} bpm, about ${minutes(preview.durationMs)}. Choose who plays each track.`;
+        trackRows.replaceChildren(
+          ...preview.tracks.map((track) => {
+            const play = el('input', { type: 'checkbox', checked: true, name: 'play', value: String(track.number) });
+            play.setAttribute('aria-label', `Play ${track.name}`);
+            const instrument = el(
+              'select',
+              { name: `instrument-${track.number}` },
+              ...data.instruments.map((i) => el('option', { value: i.id, selected: i.id === track.instrument }, i.name)),
+            );
+            instrument.setAttribute('aria-label', `Instrument for ${track.name}`);
+            return el(
+              'tr',
+              {},
+              el('td', {}, play),
+              el('td', { className: 'name', title: track.name }, track.name),
+              el('td', {}, instrument),
+              el('td', { className: 'num' }, String(track.notes)),
+              el('td', {}, track.range),
+            );
+          }),
+        );
+        const warnings = $('[data-upload-warnings]');
+        warnings.replaceChildren(...preview.warnings.map((text) => el('li', {}, text)));
+        warnings.hidden = preview.warnings.length === 0;
+        review.hidden = false;
+        say('');
+      } catch (err) {
+        fileInput.value = '';
+        say(err.message, 'poor');
+      }
+    });
+
+    review.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (!midiFile) return;
+      const fields = new FormData(review);
+      const played = fields.getAll('play').map(Number);
+      const numbers = [...trackRows.querySelectorAll('input[name="play"]')].map((box) => Number(box.value));
+      const body = new FormData();
+      body.set('file', midiFile);
+      body.set('title', fields.get('title'));
+      body.set('composer', fields.get('composer'));
+      body.set('drop', JSON.stringify(numbers.filter((n) => !played.includes(n))));
+      body.set('instruments', JSON.stringify(Object.fromEntries(numbers.map((n) => [n, fields.get(`instrument-${n}`)]))));
+      const button = review.querySelector('button.primary');
+      button.disabled = true;
+      say('Adding…');
+      try {
+        const { id } = await api(uploadsUrl, { method: 'POST', body });
+        const title = fields.get('title');
+        closeReview();
+        // put it on the stands straight away, unless something is being played
+        if (!state.playback) room.send({ type: 'score', scoreId: id });
+        say(`“${title}” is in the Score menu${state.playback ? '' : ' and selected'}.`, 'good');
+      } catch (err) {
+        say(err.message, 'poor');
+      } finally {
+        button.disabled = false;
+      }
+    });
+    $('[data-upload-cancel]').addEventListener('click', () => {
+      closeReview();
+      say('');
+    });
+
+    uploadList.addEventListener('click', async (event) => {
+      const button = event.target.closest('button[data-remove]');
+      if (!button) return;
+      button.disabled = true;
+      try {
+        await api(`${uploadsUrl}/${button.dataset.remove}`, { method: 'DELETE' });
+        say('');
+      } catch (err) {
+        button.disabled = false;
+        say(err.message, 'poor');
+      }
+    });
+
+    // the Score menu and the list of uploads follow the hall's state; rebuilt only when the uploads change
+    let uploadsKey = null;
+    const renderUploads = () => {
+      const key = JSON.stringify(state.uploads.map((s) => [s.id, s.title]));
+      if (key === uploadsKey) return;
+      uploadsKey = key;
+      const option = (s) => el('option', { value: s.id }, s.title);
+      scoreSelect.replaceChildren(...data.scores.map(option));
+      if (state.uploads.length) scoreSelect.append(el('optgroup', { label: 'Uploaded to this hall' }, ...state.uploads.map(option)));
+      uploadList.replaceChildren(
+        ...state.uploads.map((s) => {
+          const remove = el('button', { type: 'button' }, 'Remove');
+          remove.dataset.remove = s.id;
+          remove.setAttribute('aria-label', `Remove ${s.title}`);
+          const about = [s.composer, `${s.parts.length} part${s.parts.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
+          return el('li', {}, el('span', {}, el('strong', {}, s.title), el('small', {}, about)), remove);
+        }),
+      );
+      uploadList.hidden = state.uploads.length === 0;
+    };
+
     // ---------- room events ----------
 
     const applyState = (next) => {
@@ -335,6 +483,7 @@ class OrchestraConductor extends HTMLElement {
       $('[data-conn]').textContent = room.connected ? 'connected' : 'reconnecting…';
       $('[data-conn]').dataset.status = room.connected ? 'good' : 'poor';
 
+      renderUploads();
       scoreSelect.value = state.scoreId;
       scoreSelect.disabled = playing;
       setSelect.value = state.setId;
@@ -382,7 +531,7 @@ class OrchestraConductor extends HTMLElement {
         playback: state.playback,
         score: score(),
         clock,
-        idleTitle: count ? `${count} player${count === 1 ? '' : 's'} in the room` : 'Waiting for players',
+        idleTitle: count ? `${count} player${count === 1 ? '' : 's'} in the hall` : 'Waiting for players',
         idleDetail: count ? 'Run a sound check, then start when everyone is ready.' : 'Share the code or the QR code.',
       });
       requestAnimationFrame(frame);

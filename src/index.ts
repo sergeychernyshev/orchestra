@@ -1,5 +1,6 @@
 import { cleanName, OrchestraDO } from './do';
-import { getScore } from './scores';
+import { findScore, UPLOAD_PREFIX } from './scores';
+import { convertUpload } from './upload';
 import { serveSet } from './sets';
 import { renderLanding } from './templates/landing';
 import { renderPlayer } from './templates/player';
@@ -31,6 +32,10 @@ function rememberedName(request: Request): string {
   }
 }
 
+function json(body: unknown, status = 200): Response {
+  return Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
+}
+
 function randomRoomId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(6));
   const letters = [...bytes.slice(0, 3)].map((b) => LETTERS[b % LETTERS.length]).join('');
@@ -59,8 +64,9 @@ export default {
       return html(renderLanding());
     }
 
-    // Create a room: the creator becomes its conductor through a secret link
-    if (parts[0] === 'rooms' && parts.length === 1) {
+    // Open a concert hall (a room, in the code): the creator becomes its conductor through a secret link.
+    // /rooms is the address the form used before halls were called halls.
+    if ((parts[0] === 'halls' || parts[0] === 'rooms') && parts.length === 1) {
       if (request.method !== 'POST') return new Response('Method not allowed', { status: 405 });
       const token = crypto.randomUUID();
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -69,7 +75,7 @@ export default {
           return Response.redirect(`${url.origin}/${roomId}/conduct/${token}`, 303);
         }
       }
-      return new Response('Could not allocate a room, please try again', { status: 503 });
+      return new Response('Could not open a concert hall, please try again', { status: 503 });
     }
 
     // Instrument sets: sample lists, and the samples themselves out of R2
@@ -80,7 +86,7 @@ export default {
     // Join form (works without JavaScript)
     if (parts[0] === 'join' && parts.length === 1) {
       const roomId = normalizeRoomId(url.searchParams.get('code'));
-      if (!roomId) return html(renderLanding('That does not look like a room code. It should look like ABC-123.'), 400);
+      if (!roomId) return html(renderLanding('That does not look like a concert hall code. It should look like ABC-123.'), 400);
       return Response.redirect(`${url.origin}/${roomId}`, 303);
     }
 
@@ -102,13 +108,13 @@ export default {
       }
       const stub = room(env, roomId);
       if (!(await stub.exists())) {
-        return html(renderLanding(`There is no room ${roomId}. Check the code with your conductor.`), 404);
+        return html(renderLanding(`There is no concert hall ${roomId}. Check the code with your conductor.`), 404);
       }
 
       if (parts.length === 1) {
         const state = await stub.getState();
         if (state.closed) return html(renderClosed(roomId));
-        return html(renderPlayer(roomId, state, getScore(state.scoreId)!, rememberedName(request)));
+        return html(renderPlayer(roomId, state, findScore(state), rememberedName(request)));
       }
 
       // Big-screen view to project behind the conductor: QR code and head count, nothing secret
@@ -116,6 +122,32 @@ export default {
         const [state, count] = await Promise.all([stub.getState(), stub.getPlayerCount()]);
         if (state.closed) return html(renderClosed(roomId));
         return html(renderScreen(roomId, `${url.origin}/${roomId}`, state, count));
+      }
+
+      // A piece the conductor uploaded to this hall, as players' devices download it. Never cached: it is
+      // gone the moment the hall closes.
+      if (parts.length === 3 && parts[1] === 'scores' && parts[2].startsWith(UPLOAD_PREFIX) && parts[2].endsWith('.json')) {
+        const score = await stub.getScoreJson(parts[2].slice(0, -'.json'.length));
+        if (score === null) return new Response('No such piece', { status: 404 });
+        return new Response(score, { headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
+      }
+
+      // The conductor's pieces: POST a MIDI file to see what is in it (preview=1) or to add it to the hall;
+      // DELETE to take one out again.
+      if (parts.length >= 4 && parts[1] === 'conduct' && parts[3] === 'scores') {
+        if (!(await stub.checkToken(parts[2]))) return json({ error: 'Invalid conductor link' }, 403);
+        if (parts.length === 4 && request.method === 'POST') {
+          const result = await convertUpload(request);
+          if ('error' in result) return json({ error: result.error }, result.status);
+          if (url.searchParams.get('preview') === '1') return json(result.preview);
+          const added = await stub.addScore(result.score);
+          return 'error' in added ? json(added, 409) : json(added, 201);
+        }
+        if (parts.length === 5 && request.method === 'DELETE') {
+          const removed = await stub.removeScore(parts[4]);
+          return 'error' in removed ? json(removed, 409) : json(removed);
+        }
+        return json({ error: 'Method not allowed' }, 405);
       }
 
       // links handed out before the conductor was called a conductor

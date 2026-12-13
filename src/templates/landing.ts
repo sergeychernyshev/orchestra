@@ -13,7 +13,7 @@ export function renderLanding(error?: string): string {
       <section class="card">
         <h2>Play</h2>
         <form action="/join" method="get" class="row">
-          <label for="code">Room code</label>
+          <label for="code">Concert hall code</label>
           <input id="code" name="code" placeholder="ABC-123" autocomplete="off" autocapitalize="characters" required
             pattern="\\s*[A-Za-z]{3}[\\s\\-]?[0-9]{3}\\s*" title="Three letters and three digits, like ABC-123" />
           <button>Join</button>
@@ -22,9 +22,9 @@ export function renderLanding(error?: string): string {
 
       <section class="card">
         <h2>Conduct</h2>
-        <p>Open a room, share its code, check everyone's sync, then start the piece from your device.</p>
-        <form action="/rooms" method="post">
-          <button class="primary">Create a room</button>
+        <p>Open a concert hall, share its code, check everyone's sync, then start the piece from your device.</p>
+        <form action="/halls" method="post">
+          <button class="primary">Open a concert hall</button>
         </form>
       </section>
     </main>`,

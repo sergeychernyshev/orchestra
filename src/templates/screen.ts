@@ -1,5 +1,5 @@
 import { RoomState } from '../do';
-import { SCORE_META } from '../scores';
+import { findScore, SCORE_META } from '../scores';
 import { SET_META } from '../sets';
 import { curtain, esc, joinQr, layout, credits } from './layout';
 
@@ -7,7 +7,7 @@ export const playersLabel = (count: number) => (count === 1 ? 'player' : 'player
 
 /** Projector view: join instructions and the size of the orchestra, readable from the back of the room. */
 export function renderScreen(roomId: string, joinUrl: string, state: RoomState, count: number): string {
-  const score = SCORE_META.find((s) => s.id === state.scoreId)!;
+  const score = findScore(state);
   const shownUrl = joinUrl.replace(/^https?:\/\//, '');
 
   return layout({
@@ -22,7 +22,7 @@ export function renderScreen(roomId: string, joinUrl: string, state: RoomState, 
         <p class="screen-url">${esc(shownUrl)}</p>
       </div>
 
-      <div class="screen-qr" role="img" aria-label="QR code to join the room">${joinQr(joinUrl)}</div>
+      <div class="screen-qr" role="img" aria-label="QR code to join the concert hall">${joinQr(joinUrl)}</div>
 
       <div class="screen-info">
         <p class="screen-count" aria-live="polite">

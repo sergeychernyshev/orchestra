@@ -1,4 +1,4 @@
-import { Room, roomData } from './room.js';
+import { Room, roomData, findScore } from './room.js';
 import { ClockSync, syncQuality } from './clock.js';
 import { Performer, runCheck, keepAwake, releaseAwake } from './audio.js';
 import { renderNow, renderParts, renderCredit, renderScoreCredit, showCurtain, QUALITY_LABEL } from './ui.js';
@@ -23,7 +23,7 @@ class OrchestraPlayer extends HTMLElement {
     let playingKey = null;
     let ended = false;
 
-    const score = () => data.scores.find((s) => s.id === state.scoreId);
+    const score = () => findScore(data.scores, state);
 
     // ---------- joining (the tap that also unlocks audio) ----------
 
@@ -265,7 +265,7 @@ class OrchestraPlayer extends HTMLElement {
         score: score(),
         clock,
         idleTitle: replaced ? 'Paused' : allSet ? 'Ready' : 'Getting ready…',
-        idleDetail: replaced ? 'This room is open in another tab.' : allSet ? 'Waiting for the conductor to start.' : '',
+        idleDetail: replaced ? 'This concert hall is open in another tab.' : allSet ? 'Waiting for the conductor to start.' : '',
       });
       requestAnimationFrame(frame);
     };

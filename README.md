@@ -2,37 +2,37 @@
 
 One conductor, a room full of phones, every phone an instrument — all playing the same score in time.
 
-Built on Cloudflare Workers: each room is a SQLite-backed Durable Object, and hibernatable WebSockets are the
+Built on Cloudflare Workers: each concert hall is a SQLite-backed Durable Object, and hibernatable WebSockets are the
 coordination layer between the conductor and the players. Pages are server-rendered and enhanced with two small
 custom elements (`<orchestra-player>`, `<orchestra-conductor>`); there is no framework and no build step for the client.
 
 ## How it works
 
-1. **Create a room** on the landing page. You are redirected to `/ABC-123/conduct/<token>` — that address is the
+1. **Open a concert hall** on the landing page. You are redirected to `/ABC-123/conduct/<token>` — that address is the
    conductor's key (only a hash of the token is stored), so bookmark it.
 2. **Players join** at `/ABC-123` (QR code on the conductor page), type a name and tap _Join_. The tap also unlocks
    audio, which browsers require. A device is given a part only once it is fully ready (named, sounds downloaded,
    audio on, clock synced), so nobody who is still joining holds a part. Every part is always played by somebody: with fewer players than parts the
-   missing parts are shared out as extra parts (a lone player plays the whole score), and the room re-deals
+   missing parts are shared out as extra parts (a lone player plays the whole score), and the hall re-deals
    whenever someone joins, leaves or is moved — also mid-piece. Players and the conductor can still pick a part;
    if that empties another part, a player who was doubling moves over.
    Parts are shown as instrument icons: the part you play is highlighted, parts you also cover are outlined, and
    the rest are dimmed — tap one to switch.
 3. **Every device prepares itself up front**: it downloads the score and all instrument samples, decodes them into
-   memory, and synchronises its clock with the room.
+   memory, and synchronises its clock with the hall.
 4. **The conductor's table** shows, per player: readiness, download progress, audio state, sync quality, clock offset,
    network round trip, jitter, and output latency plus manual compensation.
 5. **Sound check** makes all devices click and flash eight times at the same instants, so you can hear and see whether
    they agree. **Calibrate** corrects a device that is off: it plays a pattern of chirps, the conductor's device listens
    through its microphone and sets that device's _Compensation_. _Calibrate all_ does every ready player in turn. The
    value can also be typed in by hand, and _Test_ runs the check with only that device and the conductor's. Players
-   cannot change it; it is remembered for that device in the room.
+   cannot change it; it is remembered for that device in the hall.
 6. **Start** schedules the piece a few seconds in the future in server time. Every device converts that to its own
    audio clock and plays its part. Late joiners and reconnecting devices drop in mid-piece at the right place.
 
-7. **Close room** ends the session: every connection is dropped, players' screens draw a curtain with a thank-you,
-   and each device closes its audio, stops its timers and releases the screen wake lock. The room's Durable Object
-   is left with no sockets or alarms and can be evicted; a closed room cannot be reopened, and anyone opening it
+7. **Close concert hall** ends the session: every connection is dropped, players' screens draw a curtain with a thank-you,
+   and each device closes its audio, stops its timers and releases the screen wake lock. The hall's Durable Object
+   is left with no sockets or alarms and can be evicted; a closed hall cannot be reopened, and anyone opening it
    later gets the curtain as a static page with no script.
 
 The conductor page links to a **big-screen view** (`/ABC-123/screen`) to project behind you: the join QR code and
@@ -60,16 +60,16 @@ spaced pattern over the recording; a device that is not clearly heard is left un
 
 ### Durable Object
 
-`src/do.ts` — one `OrchestraDO` per room.
+`src/do.ts` — one `OrchestraDO` per concert hall.
 
 - **SQLite** holds what must survive: the conductor token hash, the selected score, the scheduled performance, and
   each player's name and part (so a reload or reconnect keeps them).
 - **WebSocket attachments and tags** hold per-connection state (role, id, latest status), so nothing is lost when
   the object hibernates.
-- **An alarm** returns the room to idle when the piece ends.
+- **An alarm** returns the hall to idle when the piece ends.
 
 Messages are JSON with a `type`: `sync`, `hello`, `part`, `status` from players; `assign`, `trim`, `chirp`, `score`, `check`, `start`,
-`stop`, `close` from the conductor; `welcome`, `state`, `you`, `roster`, `player`, `left`, `check` from the room.
+`stop`, `close` from the conductor; `welcome`, `state`, `you`, `roster`, `player`, `left`, `check` from the hall.
 
 ## Scores and sounds
 
@@ -115,6 +115,24 @@ drums are left out, as are dynamics.
 
 A composition being in the public domain does not make every MIDI file of it free to use: check the licence of the
 file itself, and credit it where the licence asks for that.
+
+### Uploading a piece to a concert hall
+
+The conductor can also add a MIDI file from their page ("Your own music"), without touching the repository. The
+file is posted to the Worker, which converts it with the same code (`src/midi.js`) and answers with what it found:
+the tracks and the instrument picked for each. The conductor can rename the piece, change instruments and leave
+tracks out, then adds it. It appears in the Score menu of that hall only.
+
+Uploaded pieces are kept in the hall's Durable Object (a `scores` table) and served to players from
+`/ABC-123/scores/<id>.json`. They are deleted when the conductor removes them or closes the hall. Limits: 1 MB per
+file, 32 parts per piece, 12 pieces per hall.
+
+- `POST /ABC-123/conduct/<token>/scores?preview=1` — form field `file`; answers with the preview, keeps nothing.
+- `POST /ABC-123/conduct/<token>/scores` — `file`, plus optional `title`, `composer`, `instruments` (JSON, track
+  number to instrument id) and `drop` (JSON list of track numbers); answers `{ "id": "u-…" }`.
+- `DELETE /ABC-123/conduct/<token>/scores/<id>` — not while that piece is playing.
+
+In the code a concert hall is still called a room (`roomId`, `RoomState`).
 
 ## Instrument sets
 
@@ -183,7 +201,7 @@ joining; a player cannot join without answering.
 Flashing is allowed only while every open page has said "fine". An unanswered page counts as a no. While it is not
 allowed, light mode is dark and cannot be switched on, and the sound check is sound only; light mode comes back by
 itself when the last answer arrives. A "no" outlasts the page it came from: closing the page does not take it back,
-only the same device saying "fine" does (or the conductor closing the room).
+only the same device saying "fine" does (or the conductor closing the hall).
 
 The answers are only used together. They are kept on the server and sent to nobody: the conductor sees that not
 everyone is fine with flashing, never who, and cannot overrule it.
@@ -194,6 +212,6 @@ once its owner has entered a name and pressed "Join the orchestra", also after a
 **No flashing lights**, at the top of the conductor page, is the conductor's own choice to run the concert without
 them. While it is ticked the question is not shown to anyone and players join without answering it. Unticking it
 brings the question back for everyone, and flashing stays off until they have all said "fine". The box also shows
-ticked, and locked, while the room has not agreed to flashing.
+ticked, and locked, while the hall has not agreed to flashing.
 
 A device set to reduce motion never flashes or glows itself, whatever was chosen.
