@@ -389,6 +389,14 @@ class OrchestraConductor extends HTMLElement {
     });
 
     uploadList.addEventListener('click', async (event) => {
+      const play = event.target.closest('button[data-play]');
+      if (play) {
+        // puts the piece on the stands, as choosing it in the Score menu does; Start is the next thing to press
+        room.send({ type: 'score', scoreId: play.dataset.play });
+        scoreSelect.scrollIntoView({ block: 'nearest' });
+        $('[data-start]').focus({ preventScroll: true });
+        return;
+      }
       const edit = event.target.closest('button[data-edit]');
       if (edit) {
         closeReview();
@@ -428,6 +436,9 @@ class OrchestraConductor extends HTMLElement {
           const remove = el('button', { type: 'button' }, 'Remove');
           remove.dataset.remove = s.id;
           remove.setAttribute('aria-label', `Remove ${s.title}`);
+          const play = el('button', { type: 'button', className: 'primary' }, 'Play');
+          play.dataset.play = s.id;
+          play.setAttribute('aria-label', `Play ${s.title}`);
           const about = [s.composer, `${s.parts.length} part${s.parts.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ');
           const edit = el('button', { type: 'button' }, 'Edit');
           edit.dataset.edit = s.id;
@@ -435,7 +446,7 @@ class OrchestraConductor extends HTMLElement {
           // saved to the conductor's own device, to be brought into another hall later
           const save = el('a', { className: 'button', href: `/${data.roomId}/scores/${s.id}.json?download`, download: '' }, 'Download');
           save.setAttribute('aria-label', `Download ${s.title}`);
-          return el('li', {}, el('span', {}, el('strong', {}, s.title), el('small', {}, about)), el('div', {}, edit, save, remove));
+          return el('li', {}, el('span', {}, el('strong', {}, s.title), el('small', {}, about)), el('div', {}, play, edit, save, remove));
         }),
       );
       uploadList.hidden = state.uploads.length === 0;
@@ -519,6 +530,13 @@ class OrchestraConductor extends HTMLElement {
       renderUploads();
       scoreSelect.value = state.scoreId;
       scoreSelect.disabled = playing;
+      // a piece's Play button rests while that piece is the one on the stands, or while anything is playing
+      for (const button of uploadList.querySelectorAll('button[data-play]')) {
+        const chosen = button.dataset.play === state.scoreId;
+        button.disabled = playing || chosen;
+        const label = chosen ? 'Selected' : 'Play';
+        if (button.textContent !== label) button.textContent = label;
+      }
       setSelect.value = state.setId;
       setSelect.disabled = playing;
       const lit = state.lights !== 'off';

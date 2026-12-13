@@ -1185,6 +1185,8 @@ orchestra-conductor header > * {
 .uploads div {
   display: flex;
   flex: none;
+  /* on a phone the buttons drop under the title and wrap there */
+  max-width: 100%;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.4rem;
