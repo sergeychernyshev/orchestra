@@ -29,5 +29,17 @@
   },
   "observability": {
     "enabled": true
+  },
+  // Used by `wrangler preview` (pull request builds). Binding the Durable Object here, without a
+  // script_name, gives every preview its own isolated namespace; migrations stay at the top level.
+  "previews": {
+    "durable_objects": {
+      "bindings": [
+        {
+          "class_name": "OrchestraDO",
+          "name": "ORCHESTRA_DO"
+        }
+      ]
+    }
   }
 }
