@@ -53,6 +53,7 @@ export function renderDirector(roomId: string, token: string, joinUrl: string, s
           </div>
           <div class="buttons">
             <button type="button" data-check disabled>Sound check</button>
+            <button type="button" data-calibrate disabled>Calibrate all</button>
             <button type="button" data-start class="primary" disabled>Start</button>
             <button type="button" data-stop class="danger" hidden>Stop</button>
           </div>
@@ -92,6 +93,11 @@ export function renderDirector(roomId: string, token: string, joinUrl: string, s
               </tbody>
             </table>
           </div>
+          <p class="hint" data-calibration role="status"></p>
+          <p class="hint">
+            <strong>Calibrate</strong> measures a device's real latency: it chirps, this device listens through its microphone and sets
+            the compensation for you. Keep the room quiet, this device's volume up, and the player within earshot.
+          </p>
           <p class="hint">
             <strong>Sound check</strong> makes every device click and flash eight times at the same instants. Tight clicks mean you are ready;
             for a device that is audibly off, press its <strong>Test</strong> button to hear it against this device alone, then raise its

@@ -2,6 +2,7 @@ import { Room, roomData } from './room.js';
 import { ClockSync, syncQuality } from './clock.js';
 import { Performer, runCheck, keepAwake } from './audio.js';
 import { renderNow, QUALITY_LABEL } from './ui.js';
+import { CHIRP_HZ, PATTERN } from './calibrate.js';
 
 const NAME_KEY = 'orchestra:name';
 
@@ -80,6 +81,8 @@ class OrchestraPlayer extends HTMLElement {
       update();
     });
     room.addEventListener('check', (e) => runCheck(performer, clock, e.detail));
+    // calibration: the director's microphone listens for these to measure this device's real latency
+    room.addEventListener('chirp', (e) => PATTERN.forEach((ms) => performer.chirp(e.detail.startAt + ms, CHIRP_HZ)));
     room.addEventListener('close', () => update());
     room.addEventListener('replaced', () => {
       replaced = true;

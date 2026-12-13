@@ -496,6 +496,16 @@ export class OrchestraDO extends DurableObject<Env> {
         return;
       }
 
+      case 'chirp': {
+        // automatic calibration: one player plays a chirp pattern at a known time while the director's
+        // microphone listens. The director is told the same schedule so it knows when to listen.
+        if (this.playback()) return;
+        const chirp = { type: 'chirp', playerId: String(message.playerId), startAt: Date.now() + 1200 };
+        for (const target of this.ctx.getWebSockets(`id:${chirp.playerId}`)) this.send(target, chirp);
+        this.send(ws, chirp);
+        return;
+      }
+
       case 'check': {
         // sound / time check: every device plays the same clicks at the same server times
         if (this.playback()) return;

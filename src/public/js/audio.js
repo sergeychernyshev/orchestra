@@ -153,10 +153,10 @@ export class Performer extends EventTarget {
   // ---------- timing ----------
 
   /** Converts a server timestamp (ms) into the audio context's timeline (s). */
-  #audioTime(serverMs) {
+  #audioTime(serverMs, trim = this.trim) {
     const ctx = this.#ctx;
     // device time expressed on the performance.now() timeline
-    const perf = serverMs - this.#clock.offset - performance.timeOrigin - this.trim;
+    const perf = serverMs - this.#clock.offset - performance.timeOrigin - trim;
     // Preferred: the browser tells us which context time is leaving the speakers at which performance time,
     // so output latency is accounted for.
     const stamp = ctx.getOutputTimestamp?.();
@@ -164,6 +164,16 @@ export class Performer extends EventTarget {
       return stamp.contextTime + (perf - stamp.performanceTime) / 1000;
     }
     return ctx.currentTime + (perf - performance.now()) / 1000 - (ctx.outputLatency || ctx.baseLatency || 0);
+  }
+
+  /** The audio context, for code that needs to record into the same timeline (calibration). */
+  get context() {
+    return this.#context();
+  }
+
+  /** Where a server time falls on the audio context's timeline, ignoring this device's own compensation. */
+  contextTimeOf(serverMs) {
+    return this.#audioTime(serverMs, 0);
   }
 
   // ---------- playback ----------
@@ -284,6 +294,25 @@ export class Performer extends EventTarget {
     osc.start(when);
     osc.stop(when + 0.08);
     return serverMs - this.#clock.serverNow() - this.trim;
+  }
+
+  /** Calibration: a short, sharp burst at an exact server time, for the director's microphone to find. */
+  chirp(serverMs, frequency) {
+    if (!this.audioReady) return;
+    const ctx = this.#ctx;
+    const when = this.#audioTime(serverMs);
+    if (when < ctx.currentTime) return;
+
+    const osc = ctx.createOscillator();
+    osc.frequency.value = frequency;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, when);
+    gain.gain.linearRampToValueAtTime(1, when + 0.001);
+    gain.gain.setValueAtTime(1, when + 0.03);
+    gain.gain.linearRampToValueAtTime(0, when + 0.04);
+    osc.connect(gain).connect(this.#master);
+    osc.start(when);
+    osc.stop(when + 0.05);
   }
 }
 
