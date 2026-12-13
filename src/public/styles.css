@@ -423,6 +423,7 @@ details[open] summary {
 }
 
 .qr {
+  display: block;
   flex: 0 0 8rem;
   background: #fff;
   border-radius: 0.5rem;
