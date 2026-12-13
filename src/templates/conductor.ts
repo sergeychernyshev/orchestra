@@ -25,7 +25,7 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
       </header>
 
       <main>
-        <p class="notice" data-flash-note role="status" hidden>Flashing lights are off: somebody in the room asked for no flashing lights. They stay off while that person is here.</p>
+        <p class="notice" data-flash-note role="status" hidden>Flashing lights are off: someone has asked for none, or has not answered yet. They stay off until everyone has said they are fine with them.</p>
         <section class="card" data-closed${state.closed ? '' : ' hidden'}>
           <h2>This room is closed</h2>
           <p>Everyone has been disconnected and thanked. <a href="/">Create a new room</a> for the next concert.</p>

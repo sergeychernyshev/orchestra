@@ -50,18 +50,13 @@ class OrchestraPlayer extends HTMLElement {
 
     // ---------- flashing lights: anyone with this page open can ask for none, joined or not ----------
 
-    // Nothing is selected until the person chooses. Their own choice is kept for this tab, so a reload or a
-    // dropped connection does not quietly withdraw a "no".
-    const FLASH_KEY = `orchestra:flash:${data.roomId}`;
+    // Nothing is selected until the person chooses, and nothing is remembered: every time the page is opened
+    // the question is asked again, and until it is answered the room treats this page as a "no".
     const flashRadios = [...document.querySelectorAll('input[name="flash"]')];
     const flashChoice = () => flashRadios.find((radio) => radio.checked)?.value ?? null;
-    const saved = sessionStorage.getItem(FLASH_KEY);
     for (const radio of flashRadios) {
-      if (radio.value === saved) radio.checked = true;
-      radio.addEventListener('change', () => {
-        sessionStorage.setItem(FLASH_KEY, flashChoice());
-        room.send({ type: 'flash', choice: flashChoice() });
-      });
+      radio.checked = false; // some browsers put back what was ticked before a reload
+      radio.addEventListener('change', () => room.send({ type: 'flash', choice: flashChoice() }));
     }
 
     // ---------- part and sound settings ----------

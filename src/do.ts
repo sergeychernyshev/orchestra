@@ -73,8 +73,9 @@ type Attachment = {
   trim: number;
   joinedAt: number;
   status: PlayerStatus | null;
+  /** The answer about flashing lights: true = none please, false = fine. Unanswered counts as none. Never sent. */
+  calm?: boolean;
   joined?: boolean; // has entered a name and pressed Join on this connection; until then the page is only open
-  calm?: boolean; // asked for no flashing lights; never sent to anyone
 };
 
 /** What the conductor is told about flashing: that somebody asked for none, never who. */
@@ -155,8 +156,9 @@ export class OrchestraDO extends DurableObject<Env> {
     return getSet(this.get('set_id'))?.id ?? DEFAULT_SET_ID;
   }
 
+  /** The conductor's own switch, or anyone with the players' page open who has not said flashing is fine. */
   private noFlash(): boolean {
-    return this.get('no_flash') === '1';
+    return this.get('no_flash') === '1' || this.flashStatus().sensitive;
   }
 
   private lights(): string {
@@ -297,8 +299,14 @@ export class OrchestraDO extends DurableObject<Env> {
     const { 0: client, 1: server } = new WebSocketPair();
     // hibernatable: the runtime keeps the socket open while this object is evicted from memory;
     // everything we need to know about the connection lives in its tags and attachment.
+    const flashingAllowed = !this.noFlash();
     this.ctx.acceptWebSocket(server, [attachment.role, `id:${attachment.id}`]);
     server.serializeAttachment(attachment);
+    if (attachment.role === 'player') {
+      // a newly opened page has not answered about flashing lights yet, which counts as a no until it does
+      if (flashingAllowed) this.broadcast({ type: 'state', state: this.roomState() });
+      this.tellConductorsAboutFlashing();
+    }
     this.send(server, {
       type: 'welcome',
       you: this.info(attachment),
@@ -441,31 +449,47 @@ export class OrchestraDO extends DurableObject<Env> {
   // ---------- flashing lights: one player asking for none is enough ----------
 
   /**
-   * Anyone with the players' page open can ask for no flashing lights, whether or not they join. The answers
-   * are only ever used together: somebody asked, or nobody did.
+   * Everyone with the players' page open is asked about flashing lights, whether or not they join. Until a page
+   * has answered "fine" it counts as a no. The answers are only ever used together: flashing is allowed when
+   * every open page said fine, and nobody learns which page did not.
+   *
+   * A "no" outlasts the connection it came from: closing the page does not take it back. Only the same device
+   * saying "fine" does.
    */
-  private flashStatus(except?: WebSocket): FlashStatus {
+  private flashStatus(): FlashStatus {
     return {
-      sensitive: this.ctx
-        .getWebSockets('player')
-        .some((ws) => ws !== except && ws.readyState === WebSocket.OPEN && this.attachment(ws).calm),
+      sensitive:
+        this.refusals().size > 0 ||
+        this.ctx
+          .getWebSockets('player')
+          .some((ws) => ws !== this.gone && ws.readyState === WebSocket.OPEN && this.attachment(ws).calm !== false),
     };
   }
 
-  /** Records one page's answer; a "no" switches flashing off for the whole room. */
+  /** Devices that asked for no flashing lights, by their private id. Kept on the server, sent to nobody. */
+  private refusals(): Set<string> {
+    return new Set<string>(JSON.parse(this.get('flash_no') ?? '[]'));
+  }
+
+  /** A connection that is closing right now; it may still be listed among the open ones. */
+  private gone: WebSocket | null = null;
+
+  /** Records one page's answer. */
   private answer(ws: WebSocket, a: Attachment, calm: boolean) {
     a.calm = calm;
     ws.serializeAttachment(a);
-    if (calm && !this.noFlash()) {
-      this.put('no_flash', '1');
-      this.put('lights', LIGHTS_OFF);
-      this.broadcast({ type: 'state', state: this.roomState() });
+    const refusals = this.refusals();
+    if (calm ? !refusals.has(a.id) : refusals.has(a.id)) {
+      if (calm) refusals.add(a.id);
+      else refusals.delete(a.id);
+      this.put('flash_no', JSON.stringify([...refusals]));
     }
+    this.broadcast({ type: 'state', state: this.roomState() });
     this.tellConductorsAboutFlashing();
   }
 
-  private tellConductorsAboutFlashing(except?: WebSocket) {
-    this.toConductors({ type: 'flash', flash: this.flashStatus(except) });
+  private tellConductorsAboutFlashing() {
+    this.toConductors({ type: 'flash', flash: this.flashStatus() });
   }
 
   private updatePlayer(ws: WebSocket, a: Attachment, persist: boolean) {
@@ -594,9 +618,9 @@ export class OrchestraDO extends DurableObject<Env> {
 
       case 'no-flash': {
         const on = message.on === true;
-        if (on === this.noFlash()) return;
-        // while a player who asked for no flashing lights is in the room, the conductor cannot overrule them
+        // the conductor cannot overrule the room: see noFlash()
         if (!on && this.flashStatus().sensitive) return;
+        if (on === (this.get('no_flash') === '1')) return;
         this.put('no_flash', on ? '1' : '0');
         // light mode goes dark with it, and stays off when flashing is allowed again
         if (on) this.put('lights', LIGHTS_OFF);
@@ -637,6 +661,7 @@ export class OrchestraDO extends DurableObject<Env> {
         // close code tells each device to release its audio, timers and wake lock instead of reconnecting.
         await this.ctx.storage.deleteAlarm();
         this.delete('playback');
+        this.delete('flash_no');
         this.put('closed', '1');
         this.sql.exec('DELETE FROM players');
         for (const socket of this.ctx.getWebSockets()) {
@@ -710,15 +735,15 @@ export class OrchestraDO extends DurableObject<Env> {
     // a replaced connection has a live successor with the same id: the player did not leave
     const successor = this.ctx.getWebSockets(`id:${a.id}`).some((other) => other !== ws && other.readyState === WebSocket.OPEN);
     if (successor) return;
-    if (!this.hasJoined(a)) {
-      // a page that was only open: nobody was told it was there, but its answer about flashing goes with it
-      this.tellConductorsAboutFlashing(ws);
-      return;
-    }
+    // its answer about flashing lights goes with it, which may be what the room was waiting for
+    this.gone = ws;
+    this.broadcast({ type: 'state', state: this.roomState() });
+    this.tellConductorsAboutFlashing();
+    this.gone = null;
+    // a page that was only open: nobody was told it was there
+    if (!this.hasJoined(a)) return;
     this.toConductors({ type: 'left', id: a.id });
     this.toScreens(ws);
-    // the player who asked for no flashing lights may have been this one
-    this.tellConductorsAboutFlashing(ws);
     // the remaining players take over whatever this one was playing
     this.distribute({ except: ws });
   }

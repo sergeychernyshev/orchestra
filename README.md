@@ -175,17 +175,23 @@ audience can see who is playing. "Light colours" picks the theme: one colour for
 colour that depends on the instrument (by section, rainbow, fire, ice). Both can be changed while a piece is playing.
 The themes live in `src/public/js/lights.js`.
 
-**Everyone who opens the players' page is asked.** Above the join form there are two options, neither selected in
-advance: "Fine with me" and "No flashing lights, please". Someone who only watches can answer without joining; a
-player cannot join without answering. If a single person asked for none, flashing is off for everyone: light mode
-cannot be switched on and the sound check is sound only. The answers are only used together. The conductor is told
-that somebody asked, never who (the answer is kept on the server with the connection and sent to nobody), and cannot
-overrule it while that person has the page open.
+**Everyone who opens the players' page is asked.** Above the join form: "Flashing lights?" with two options,
+"Fine with me" and "No flashing lights, please". Neither is selected in advance and nothing is remembered on the
+device, so the question is asked again every time the page is opened. Someone who only watches can answer without
+joining; a player cannot join without answering.
+
+Flashing is allowed only while every open page has said "fine". An unanswered page counts as a no. While it is not
+allowed, light mode is dark and cannot be switched on, and the sound check is sound only; light mode comes back by
+itself when the last answer arrives. A "no" outlasts the page it came from: closing the page does not take it back,
+only the same device saying "fine" does (or the conductor closing the room).
+
+The answers are only used together. They are kept on the server and sent to nobody: the conductor sees that not
+everyone is fine with flashing, never who, and cannot overrule it.
 
 A page that is merely open is not a player: it appears on the conductor's list and in the big screen's count only
 once its owner has entered a name and pressed "Join the orchestra", also after a reload.
 
 **No flashing lights**, at the top of the conductor page, is the same switch in the conductor's hands, for
-audiences rather than players. It is ticked and locked while anyone has asked for no flashing lights.
+audiences rather than players. It shows ticked and locked while the room has not agreed to flashing.
 
 A device set to reduce motion never flashes or glows itself, whatever was chosen.

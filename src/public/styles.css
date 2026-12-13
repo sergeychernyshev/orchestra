@@ -986,9 +986,31 @@ orchestra-conductor header > * {
 }
 
 .choice legend {
-  padding: 0 0.35rem;
-  font-size: 0.85rem;
-  color: var(--muted);
+  padding: 0 0.5rem;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+/* until an answer is given the box stands out and says what it wants */
+.choice:not(:has(input:checked)) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.choice .please {
+  justify-self: start;
+  margin: 0;
+  padding: 0.1rem 0.6rem;
+  border-radius: 1rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.choice:has(input:checked) .please {
+  display: none;
 }
 
 .choice label {
