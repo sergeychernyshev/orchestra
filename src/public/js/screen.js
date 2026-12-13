@@ -49,9 +49,16 @@ class OrchestraScreen extends HTMLElement {
       }
     });
 
+    const pieceTitle = this.querySelector('[data-piece-title]');
+    const pieceComposer = this.querySelector('[data-piece-composer]');
+
     const frame = () => {
       if (ended) return;
-      renderNow(this, { playback: state.playback, score: score(), clock, idleTitle: score().title, idleDetail: score().composer });
+      // what is on the stands stays up through the count-in and the performance; the bar counter goes under it
+      const { title, composer } = score();
+      if (pieceTitle.textContent !== title) pieceTitle.textContent = title;
+      if (pieceComposer.textContent !== composer) pieceComposer.textContent = composer;
+      renderNow(this, { playback: state.playback, score: score(), clock, idleTitle: '' });
       requestAnimationFrame(frame);
     };
 

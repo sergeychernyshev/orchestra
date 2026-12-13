@@ -29,9 +29,13 @@ export function renderScreen(roomId: string, joinUrl: string, state: RoomState, 
           <strong data-count>${count}</strong> <span data-count-label>${playersLabel(count)}</span>
         </p>
 
-        <div class="now" data-now>
-          <strong data-now-title>${esc(score.title)}</strong>
-          <span data-now-detail>${esc(score.composer)}</span>
+        <p class="screen-piece">
+          <strong data-piece-title>${esc(score.title)}</strong>
+          <span data-piece-composer>${esc(score.composer)}</span>
+        </p>
+        <div class="now" data-now data-mode="idle">
+          <strong data-now-title></strong>
+          <span data-now-detail></span>
         </div>
         <progress data-progress value="0" max="1" hidden></progress>
       </div>

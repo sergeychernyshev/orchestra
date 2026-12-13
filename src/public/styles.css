@@ -685,6 +685,36 @@ orchestra-screen {
   font-variant-numeric: tabular-nums;
 }
 
+.screen-piece {
+  display: grid;
+  gap: 0.5vh;
+}
+
+.screen-piece strong {
+  font-size: min(3.4vw, 6vh);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.screen-piece span {
+  font-size: min(2vw, 3.6vh);
+  color: var(--muted);
+}
+
+.screen-piece span:empty {
+  display: none;
+}
+
+/* during a performance the head count gives some of its height to the bar counter */
+.screen-info:has(.now:not([data-mode='idle'])) .screen-count strong {
+  font-size: min(9vw, 15vh);
+}
+
+/* nothing to count until the conductor starts */
+.screen .now[data-mode='idle'] {
+  display: none;
+}
+
 .screen .now {
   min-height: 0;
   padding: min(2vw, 3vh);
@@ -701,7 +731,8 @@ orchestra-screen {
 }
 
 .screen .now[data-mode='countdown'] strong {
-  font-size: min(8vw, 13vh);
+  font-size: min(6vw, 10vh);
+  line-height: 1;
 }
 
 .screen .now[data-mode='playing'] span {
