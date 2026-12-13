@@ -76,6 +76,7 @@ npm run deploy
 
 ## Tips for a performance
 
-- Phones must have silent mode off and volume up; the page keeps the screen awake where the browser allows it.
+- Phones need their volume up. The page asks iOS to play even in silent mode and keeps the screen awake where the
+  browser allows it.
 - Ask players to stay on the page: backgrounded tabs get their timers throttled.
 - Run the sound check after everyone shows _ready_, and again if someone connects a speaker.

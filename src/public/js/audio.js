@@ -68,6 +68,7 @@ export class Performer extends EventTarget {
   /** Must be called from a tap or click: browsers keep audio locked until the user interacts. */
   async unlock() {
     const ctx = this.#context();
+    ignoreSilentSwitch();
     // a silent blip inside the gesture is what actually unlocks audio on iOS
     const blip = ctx.createBufferSource();
     blip.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
@@ -282,6 +283,45 @@ export class Performer extends EventTarget {
     osc.stop(when + 0.08);
     return serverMs - this.#clock.serverNow() - this.trim;
   }
+}
+
+let silentLoop = null;
+
+/**
+ * iOS treats Web Audio as "ambient" sound, which the ring/silent switch mutes. Declaring the page as media
+ * playback makes it behave like a music app. Must run inside a tap.
+ */
+function ignoreSilentSwitch() {
+  if (navigator.audioSession) {
+    // Audio Session API (Safari 16.4+)
+    try {
+      navigator.audioSession.type = 'playback';
+      return;
+    } catch {}
+  }
+  // Older iOS: a playing media element moves the whole page to the playback category, so loop a silent one.
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!isIOS || silentLoop) return;
+  const samples = 4410; // half a second of 8-bit silence at 8820 Hz
+  const wav = new Uint8Array(44 + samples).fill(128);
+  const view = new DataView(wav.buffer);
+  const tag = (offset, text) => [...text].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)));
+  tag(0, 'RIFF');
+  view.setUint32(4, 36 + samples, true);
+  tag(8, 'WAVEfmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, 8820, true);
+  view.setUint32(28, 8820, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
+  tag(36, 'data');
+  view.setUint32(40, samples, true);
+  silentLoop = new Audio(URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })));
+  silentLoop.loop = true;
+  silentLoop.setAttribute('playsinline', '');
+  silentLoop.play().catch(() => {});
 }
 
 /** Runs the director's sound check on this device: clicks through the speaker, flashes on the screen. */

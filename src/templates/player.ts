@@ -21,7 +21,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
           <label for="name">Your name</label>
           <input id="name" name="name" maxlength="40" autocomplete="nickname" required />
           <button class="primary">Join the orchestra</button>
-          <p class="hint">Turn your volume up and switch off silent mode. Keep this page open — your phone is the instrument.</p>
+          <p class="hint">Turn your volume up. Keep this page open — your phone is the instrument.</p>
         </form>
 
         <section data-stage hidden>
