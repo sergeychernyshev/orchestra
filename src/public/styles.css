@@ -443,3 +443,116 @@ td select {
 .conn[data-status='poor'] {
   color: var(--poor);
 }
+
+td .extra {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* big-screen view projected behind the director */
+orchestra-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 4vw;
+  align-items: center;
+  min-height: 100vh;
+  padding: 4vw;
+}
+
+.screen-qr {
+  background: #fff;
+  border-radius: 1.5vw;
+  line-height: 0;
+  max-width: 84vh;
+  width: 100%;
+  justify-self: center;
+}
+
+.screen-qr svg {
+  width: 100%;
+  height: auto;
+}
+
+.screen-info {
+  display: grid;
+  gap: 3vh;
+}
+
+.screen-info p {
+  margin: 0;
+}
+
+.screen-lede {
+  font-size: 2.2vw;
+  color: var(--muted);
+}
+
+.screen-url {
+  font:
+    700 3.2vw ui-monospace,
+    monospace;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.screen-count {
+  font-size: 4vw;
+  color: var(--muted);
+}
+
+.screen-count strong {
+  font-size: 14vw;
+  line-height: 1;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.screen .now {
+  min-height: 0;
+  padding: 2vw;
+  justify-items: start;
+  text-align: left;
+}
+
+.screen .now strong {
+  font-size: 3vw;
+}
+
+.screen .now span {
+  font-size: 1.8vw;
+}
+
+.screen .now[data-mode='countdown'] strong {
+  font-size: 8vw;
+}
+
+.screen .now[data-mode='playing'] span {
+  font-size: 3vw;
+}
+
+@media (orientation: portrait) {
+  orchestra-screen {
+    grid-template-columns: 1fr;
+  }
+
+  .screen-qr {
+    max-width: 60vh;
+  }
+}
+
+td.trim input {
+  width: 5rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.4rem;
+  text-align: right;
+}
+
+td.trim button {
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  margin-left: 0.4rem;
+}
+
+.hint a {
+  color: var(--accent);
+}

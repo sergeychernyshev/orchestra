@@ -4,7 +4,6 @@ import { Performer, runCheck, keepAwake } from './audio.js';
 import { renderNow, QUALITY_LABEL } from './ui.js';
 
 const NAME_KEY = 'orchestra:name';
-const TRIM_KEY = 'orchestra:trim';
 
 class OrchestraPlayer extends HTMLElement {
   connectedCallback() {
@@ -48,22 +47,9 @@ class OrchestraPlayer extends HTMLElement {
     const partSelect = $('[data-part]');
     partSelect.addEventListener('change', () => room.send({ type: 'part', partId: partSelect.value }));
 
-    const trim = $('[data-trim]');
-    const applyTrim = () => {
-      performer.trim = Number(trim.value);
-      $('[data-trim-out]').textContent = `${trim.value} ms`;
-    };
-    trim.value = localStorage.getItem(TRIM_KEY) ?? '0';
-    applyTrim();
-    trim.addEventListener('input', () => {
-      applyTrim();
-      localStorage.setItem(TRIM_KEY, trim.value);
-      update();
-    });
-
     $('[data-test]').addEventListener('click', async () => {
       await performer.unlock();
-      performer.testNote(you?.partId);
+      performer.testNote(you?.partId ?? score().parts[0].id);
     });
 
     // ---------- room events ----------
@@ -73,7 +59,6 @@ class OrchestraPlayer extends HTMLElement {
       $('[data-score-title]').textContent = s.title;
       $('[data-score-composer]').textContent = s.composer;
       partSelect.replaceChildren(...s.parts.map((p) => new Option(`${p.name} · ${p.instrument}`, p.id)));
-      if (you?.partId) partSelect.value = you.partId;
       if (performer.score?.id !== s.id) performer.load(s.id);
     };
 
@@ -87,13 +72,11 @@ class OrchestraPlayer extends HTMLElement {
     room.addEventListener('welcome', (e) => {
       you = e.detail.you;
       applyState(e.detail.state);
-      partSelect.value = you.partId;
       if (joined) room.send({ type: 'hello', name: localStorage.getItem(NAME_KEY) });
     });
     room.addEventListener('state', (e) => applyState(e.detail.state));
     room.addEventListener('you', (e) => {
       you = e.detail.you;
-      partSelect.value = you.partId;
       update();
     });
     room.addEventListener('check', (e) => runCheck(performer, clock, e.detail));
@@ -116,11 +99,18 @@ class OrchestraPlayer extends HTMLElement {
         playingKey = null;
         return;
       }
-      if (!joined || !you?.partId || performer.score?.id !== pb.scoreId) return;
-      const key = `${pb.startAt}:${you.partId}`;
+      if (!you?.partId) {
+        // parts are taken away from a device that is no longer ready (and given back when it is)
+        if (performer.playing) performer.stop();
+        playingKey = null;
+        return;
+      }
+      if (!joined || performer.score?.id !== pb.scoreId) return;
+      const parts = [you.partId, ...you.extra];
+      const key = `${pb.startAt}:${parts.join(',')}`;
       if (key !== playingKey || !performer.playing) {
         playingKey = key;
-        performer.play(pb, [you.partId]);
+        performer.play(pb, parts);
       }
     };
 
@@ -177,8 +167,26 @@ class OrchestraPlayer extends HTMLElement {
       }, 250);
     };
 
+    const renderExtra = () => {
+      const names = (you?.extra ?? []).map((id) => score().parts.find((p) => p.id === id)?.name).filter(Boolean);
+      const line = $('[data-extra]');
+      // the part picker only means something once the room has given this device a part
+      if (!partSelect.querySelector('option[value=""]')) {
+        const waiting = new Option('assigned when you are ready', '');
+        waiting.hidden = true;
+        partSelect.prepend(waiting);
+      }
+      if (document.activeElement !== partSelect) partSelect.value = you?.partId ?? '';
+      partSelect.disabled = !you?.partId;
+      line.hidden = names.length === 0;
+      line.textContent = names.length ? `Also covering ${names.join(', ')} until more players join.` : '';
+    };
+
     function update() {
+      // latency compensation is set by the director, who can hear which device is off
+      performer.trim = you?.trim ?? 0;
       reconcile();
+      renderExtra();
       renderChecks();
       report();
     }

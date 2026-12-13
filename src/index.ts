@@ -3,6 +3,7 @@ import { getScore } from './scores';
 import { renderLanding } from './templates/landing';
 import { renderPlayer } from './templates/player';
 import { renderDirector } from './templates/director';
+import { renderScreen } from './templates/screen';
 
 export { OrchestraDO } from './do';
 
@@ -75,7 +76,7 @@ export default {
       return room(env, roomId).fetch(request);
     }
 
-    // Room pages: /ABC-123 for players, /ABC-123/direct/TOKEN for the director
+    // Room pages: /ABC-123 for players, /ABC-123/screen for the projector, /ABC-123/direct/TOKEN for the director
     const roomId = normalizeRoomId(parts[0]);
     if (roomId && parts[0].length <= 7) {
       if (parts[0] !== roomId) {
@@ -89,6 +90,12 @@ export default {
       if (parts.length === 1) {
         const state = await stub.getState();
         return html(renderPlayer(roomId, state, getScore(state.scoreId)!));
+      }
+
+      // Big-screen view to project behind the director: QR code and head count, nothing secret
+      if (parts.length === 2 && parts[1] === 'screen') {
+        const [state, count] = await Promise.all([stub.getState(), stub.getPlayerCount()]);
+        return html(renderScreen(roomId, `${url.origin}/${roomId}`, state, count));
       }
 
       if (parts.length === 3 && parts[1] === 'direct') {

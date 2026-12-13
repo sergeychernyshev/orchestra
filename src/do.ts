@@ -16,14 +16,32 @@ export type PlayerStatus = {
   loaded: number; // resources downloaded and decoded
   total: number; // resources needed
   audio: boolean; // audio output unlocked by a user gesture
-  trim: number; // manual latency compensation, ms
+  trim: number; // latency compensation the device is applying, ms
   latency: number; // output latency reported by the device, ms
 };
 
-export type PlayerInfo = { id: string; name: string; partId: string | null; status: PlayerStatus | null };
+/** partId is the player's own part; extra lists parts they also cover while the room is short of players. */
+export type PlayerInfo = {
+  id: string;
+  name: string;
+  partId: string | null;
+  extra: string[];
+  trim: number; // latency compensation set by the director, ms; positive plays earlier
+  status: PlayerStatus | null;
+};
 
-type Role = 'director' | 'player';
-type Attachment = { role: Role; id: string; name: string; partId: string | null; status: PlayerStatus | null };
+type Role = 'director' | 'player' | 'screen';
+type Attachment = {
+  role: Role;
+  id: string;
+  name: string;
+  partId: string | null;
+  extra: string[];
+  pref?: string | null; // the part this player last held or was given by hand; theirs again once they are ready
+  trim: number;
+  joinedAt: number;
+  status: PlayerStatus | null;
+};
 
 const LEAD_MIN_MS = 2_000;
 const LEAD_MAX_MS = 20_000;
@@ -51,6 +69,10 @@ export class OrchestraDO extends DurableObject<Env> {
         updated_at INTEGER NOT NULL
       );
     `);
+    // added after the first release: rooms created before it lack the column
+    try {
+      this.sql.exec('ALTER TABLE players ADD COLUMN trim INTEGER NOT NULL DEFAULT 0');
+    } catch (err) {}
   }
 
   // ---------- storage helpers ----------
@@ -70,11 +92,13 @@ export class OrchestraDO extends DurableObject<Env> {
 
   private savePlayer(a: Attachment) {
     this.sql.exec(
-      `INSERT INTO players (id, name, part_id, updated_at) VALUES (?, ?, ?, ?)
-       ON CONFLICT (id) DO UPDATE SET name = excluded.name, part_id = excluded.part_id, updated_at = excluded.updated_at`,
+      `INSERT INTO players (id, name, part_id, trim, updated_at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET
+         name = excluded.name, part_id = excluded.part_id, trim = excluded.trim, updated_at = excluded.updated_at`,
       a.id,
       a.name,
-      a.partId,
+      a.pref ?? a.partId,
+      a.trim ?? 0,
       Date.now(),
     );
   }
@@ -104,6 +128,10 @@ export class OrchestraDO extends DurableObject<Env> {
 
   async getState(): Promise<RoomState> {
     return this.roomState();
+  }
+
+  async getPlayerCount(): Promise<number> {
+    return this.joinedCount();
   }
 
   /** Creates the room, making the bearer of this token its director. Fails if the room is taken. */
@@ -144,20 +172,50 @@ export class OrchestraDO extends DurableObject<Env> {
     const sessionId = url.searchParams.get('sessionId') ?? '';
 
     let attachment: Attachment;
-    if (token) {
+    if (url.searchParams.get('role') === 'screen') {
+      // the big screen behind the director: read-only, shows nothing that is not public
+      attachment = {
+        role: 'screen',
+        id: `screen:${crypto.randomUUID()}`,
+        name: '',
+        partId: null,
+        extra: [],
+        trim: 0,
+        joinedAt: Date.now(),
+        status: null,
+      };
+    } else if (token) {
       if (!(await this.checkToken(token))) return new Response('Invalid token', { status: 403 });
-      attachment = { role: 'director', id: 'director', name: 'Director', partId: null, status: null };
+      attachment = {
+        role: 'director',
+        id: 'director',
+        name: 'Director',
+        partId: null,
+        extra: [],
+        trim: 0,
+        joinedAt: Date.now(),
+        status: null,
+      };
     } else {
       const id = /^[0-9a-f-]{36}$/.test(sessionId) ? sessionId : crypto.randomUUID();
       const known = this.sql
-        .exec<{ name: string; part_id: string | null }>('SELECT name, part_id FROM players WHERE id = ?', id)
+        .exec<{ name: string; part_id: string | null; trim: number }>('SELECT name, part_id, trim FROM players WHERE id = ?', id)
         .toArray()[0];
       // a device that reconnects (or opens a second tab) replaces its previous connection
       for (const old of this.ctx.getWebSockets(`id:${id}`)) old.close(CLOSE_REPLACED, 'Replaced by a newer connection');
 
-      const score = this.score();
-      const partId = score.parts.some((p) => p.id === known?.part_id) ? known!.part_id : this.leastPopulatedPart(score);
-      attachment = { role: 'player', id, name: known?.name ?? '', partId, status: null };
+      // no part yet: parts are only dealt to devices that have reported they are ready to play
+      attachment = {
+        role: 'player',
+        id,
+        name: known?.name ?? '',
+        partId: null,
+        extra: [],
+        pref: known?.part_id ?? null,
+        trim: known?.trim ?? 0,
+        joinedAt: Date.now(),
+        status: null,
+      };
       this.savePlayer(attachment);
     }
 
@@ -166,14 +224,17 @@ export class OrchestraDO extends DurableObject<Env> {
     // everything we need to know about the connection lives in its tags and attachment.
     this.ctx.acceptWebSocket(server, [attachment.role, `id:${attachment.id}`]);
     server.serializeAttachment(attachment);
-
     this.send(server, {
       type: 'welcome',
       you: this.info(attachment),
       state: this.roomState(),
       ...(attachment.role === 'director' ? { players: this.roster() } : {}),
+      ...(attachment.role === 'screen' ? { count: this.joinedCount() } : {}),
     });
-    if (attachment.role === 'player') this.toDirectors({ type: 'player', player: this.info(attachment) });
+    if (attachment.role === 'player') {
+      this.toDirectors({ type: 'player', player: this.info(attachment) });
+      this.toScreens();
+    }
 
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -185,7 +246,7 @@ export class OrchestraDO extends DurableObject<Env> {
   }
 
   private info(a: Attachment): PlayerInfo {
-    return { id: a.id, name: a.name, partId: a.partId, status: a.status };
+    return { id: a.id, name: a.name, partId: a.partId, extra: a.extra ?? [], trim: a.trim ?? 0, status: a.status };
   }
 
   private roster(except?: WebSocket): PlayerInfo[] {
@@ -195,12 +256,77 @@ export class OrchestraDO extends DurableObject<Env> {
       .map((ws) => this.info(this.attachment(ws)));
   }
 
-  private leastPopulatedPart(score: Score, except?: WebSocket): string {
-    const counts = new Map(score.parts.map((p) => [p.id, 0]));
-    for (const player of this.roster(except)) {
-      if (player.partId && counts.has(player.partId)) counts.set(player.partId, counts.get(player.partId)! + 1);
+  /** A device can be given parts once it is named, has its sounds, has audio switched on and a synced clock. */
+  private ready(a: Attachment): boolean {
+    const s = a.status;
+    return Boolean(a.name && s && s.audio && s.total > 0 && s.loaded === s.total && s.samples >= 5);
+  }
+
+  /**
+   * Makes sure every part of the score is played by somebody who is ready to play right now.
+   * Devices that are still joining (or have dropped out of readiness) hold no parts.
+   *
+   * 1. A device that just became ready takes the part it held before, or else the least crowded one.
+   * 2. While a part has nobody and another part has several players, the newest of those moves over.
+   * 3. Parts that still have nobody (fewer players than parts) are dealt out as extra parts, one at a time,
+   *    to whoever is covering the fewest — so a single player ends up playing the whole score.
+   *
+   * `pinned` is a player whose own part was just chosen by hand and must not be moved in step 2.
+   * `except` is a socket that is closing.
+   */
+  private distribute(options: { pinned?: string; except?: WebSocket } = {}) {
+    const score = this.score();
+    const all = this.ctx
+      .getWebSockets('player')
+      .filter((ws) => ws !== options.except && ws.readyState === WebSocket.OPEN)
+      .map((ws) => ({ ws, a: this.attachment(ws) }))
+      .sort((x, y) => (x.a.joinedAt ?? 0) - (y.a.joinedAt ?? 0) || x.a.id.localeCompare(y.a.id));
+    if (all.length === 0) return;
+
+    const key = (a: Attachment) => `${a.partId}|${(a.extra ?? []).join(',')}|${a.pref}`;
+    const before = all.map(({ a }) => key(a));
+    const valid = (partId: string | null | undefined) => score.parts.some((p) => p.id === partId);
+
+    const sockets = all.filter(({ a }) => this.ready(a));
+    for (const { a } of all) {
+      a.extra = [];
+      if (!this.ready(a) || !valid(a.partId)) a.partId = null;
+      if (!valid(a.pref)) a.pref = null;
     }
-    return [...counts.entries()].sort((a, b) => a[1] - b[1])[0][0];
+
+    const playersOf = (partId: string) => sockets.filter(({ a }) => a.partId === partId);
+    const unplayed = () => score.parts.filter((p) => playersOf(p.id).length === 0);
+
+    for (const { a } of sockets) {
+      if (a.partId) continue;
+      const fewest = Math.min(...score.parts.map((p) => playersOf(p.id).length));
+      a.partId = a.pref ?? score.parts.find((p) => playersOf(p.id).length === fewest)!.id;
+    }
+
+    for (let gap = unplayed()[0]; gap; gap = unplayed()[0]) {
+      const movable = sockets.filter(({ a }) => a.id !== options.pinned && playersOf(a.partId!).length > 1);
+      if (movable.length === 0) break;
+      // take from the most crowded part, and from it the player who joined last
+      const crowd = Math.max(...movable.map(({ a }) => playersOf(a.partId!).length));
+      const crowded = movable.filter(({ a }) => playersOf(a.partId!).length === crowd);
+      crowded[crowded.length - 1].a.partId = gap.id;
+    }
+
+    if (sockets.length > 0) {
+      for (const gap of unplayed()) {
+        const fewest = Math.min(...sockets.map(({ a }) => a.extra.length));
+        sockets.find(({ a }) => a.extra.length === fewest)!.a.extra.push(gap.id);
+      }
+    }
+    for (const { a } of sockets) a.pref = a.partId;
+
+    all.forEach(({ ws, a }, i) => {
+      if (before[i] === key(a)) return;
+      ws.serializeAttachment(a);
+      this.savePlayer(a);
+      this.send(ws, { type: 'you', you: this.info(a) });
+      this.toDirectors({ type: 'player', player: this.info(a) });
+    });
   }
 
   private send(ws: WebSocket, message: object) {
@@ -218,6 +344,15 @@ export class OrchestraDO extends DurableObject<Env> {
         ws.send(text);
       } catch (err) {}
     }
+  }
+
+  /** Players who have tapped Join (given a name), as opposed to pages that are merely open. */
+  private joinedCount(except?: WebSocket): number {
+    return this.roster(except).filter((player) => player.name).length;
+  }
+
+  private toScreens(except?: WebSocket) {
+    this.broadcast({ type: 'count', count: this.joinedCount(except) }, 'screen');
   }
 
   private toDirectors(message: object) {
@@ -250,6 +385,7 @@ export class OrchestraDO extends DurableObject<Env> {
     }
 
     const a = this.attachment(ws);
+    if (a.role === 'screen') return;
     const score = this.score();
 
     if (a.role === 'player') {
@@ -259,13 +395,18 @@ export class OrchestraDO extends DurableObject<Env> {
             .trim()
             .slice(0, 40);
           this.updatePlayer(ws, a, true);
+          this.toScreens();
+          this.distribute();
           return;
 
         case 'part':
-          if (!score.parts.some((p) => p.id === message.partId)) return;
-          a.partId = message.partId;
+          // only a device that is ready to play holds a part, so only it can swap
+          if (!this.ready(a) || !score.parts.some((p) => p.id === message.partId)) return;
+          a.partId = a.pref = message.partId;
           this.updatePlayer(ws, a, true);
-          this.send(ws, { type: 'you', you: this.info(a) });
+          // whoever shared the part they left may have to cover for them
+          this.distribute({ pinned: a.id });
+          this.send(ws, { type: 'you', you: this.info(this.attachment(ws)) });
           return;
 
         case 'status': {
@@ -283,6 +424,8 @@ export class OrchestraDO extends DurableObject<Env> {
           };
           // statuses change every few seconds: keep them in the attachment only, no SQL write
           this.updatePlayer(ws, a, false);
+          // becoming ready earns parts; losing readiness (audio suspended, say) hands them to the others
+          if (this.ready(a) !== Boolean(a.partId)) this.distribute();
           return;
         }
       }
@@ -296,9 +439,12 @@ export class OrchestraDO extends DurableObject<Env> {
         for (const target of this.ctx.getWebSockets(`id:${String(message.playerId)}`)) {
           const t = this.attachment(target);
           if (t.role !== 'player') continue;
-          t.partId = message.partId;
+          // for a device that is still joining this is remembered and applied once it is ready
+          t.pref = message.partId;
+          if (this.ready(t)) t.partId = message.partId;
           this.updatePlayer(target, t, true);
-          this.send(target, { type: 'you', you: this.info(t) });
+          this.distribute({ pinned: t.id });
+          this.send(target, { type: 'you', you: this.info(this.attachment(target)) });
         }
         return;
       }
@@ -307,14 +453,15 @@ export class OrchestraDO extends DurableObject<Env> {
         const next = getScore(message.scoreId);
         if (!next || this.playback()) return;
         this.put('score_id', next.id);
-        // parts differ between scores: deal players out evenly across the new parts
-        this.ctx.getWebSockets('player').forEach((target, i) => {
+        // parts differ between scores: forget the old ones and deal the ready players out evenly
+        for (const target of this.ctx.getWebSockets('player')) {
           const t = this.attachment(target);
-          t.partId = next.parts[i % next.parts.length].id;
+          t.partId = t.pref = null;
+          t.extra = [];
           target.serializeAttachment(t);
-          this.savePlayer(t);
-          this.send(target, { type: 'you', you: this.info(t) });
-        });
+        }
+        this.distribute();
+        for (const target of this.ctx.getWebSockets('player')) this.send(target, { type: 'you', you: this.info(this.attachment(target)) });
         this.broadcast({ type: 'state', state: this.roomState() });
         this.toDirectors({ type: 'roster', players: this.roster() });
         return;
@@ -337,12 +484,31 @@ export class OrchestraDO extends DurableObject<Env> {
         this.broadcast({ type: 'state', state: this.roomState() });
         return;
 
+      case 'trim': {
+        // latency compensation is the director's call: they are the one who can hear which device is off
+        for (const target of this.ctx.getWebSockets(`id:${String(message.playerId)}`)) {
+          const t = this.attachment(target);
+          if (t.role !== 'player') continue;
+          t.trim = Math.round(num(message.trim, -500, 500));
+          this.updatePlayer(target, t, true);
+          this.send(target, { type: 'you', you: this.info(t) });
+        }
+        return;
+      }
+
       case 'check': {
         // sound / time check: every device plays the same clicks at the same server times
         if (this.playback()) return;
         const intervalMs = 500;
         const startAt = Math.ceil((Date.now() + 1500) / intervalMs) * intervalMs;
-        this.broadcast({ type: 'check', startAt, count: 8, intervalMs });
+        const check = { type: 'check', startAt, count: 8, intervalMs };
+        if (message.playerId === undefined) {
+          this.broadcast(check);
+          return;
+        }
+        // solo check: one player against the director's own device, to judge and correct that player's latency
+        for (const target of this.ctx.getWebSockets(`id:${String(message.playerId)}`)) this.send(target, check);
+        this.toDirectors(check);
         return;
       }
     }
@@ -369,6 +535,10 @@ export class OrchestraDO extends DurableObject<Env> {
     if (a?.role !== 'player') return;
     // a replaced connection has a live successor with the same id: the player did not leave
     const successor = this.ctx.getWebSockets(`id:${a.id}`).some((other) => other !== ws && other.readyState === WebSocket.OPEN);
-    if (!successor) this.toDirectors({ type: 'left', id: a.id });
+    if (successor) return;
+    this.toDirectors({ type: 'left', id: a.id });
+    this.toScreens(ws);
+    // the remaining players take over whatever this one was playing
+    this.distribute({ except: ws });
   }
 }

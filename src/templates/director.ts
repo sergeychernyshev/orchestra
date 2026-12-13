@@ -1,12 +1,9 @@
-import qrcode from 'qrcode-generator';
 import { RoomState } from '../do';
 import { SCORES, SCORE_META } from '../scores';
-import { esc, layout } from './layout';
+import { esc, joinQr, layout } from './layout';
 
 export function renderDirector(roomId: string, token: string, joinUrl: string, state: RoomState): string {
-  const qr = qrcode(0, 'M');
-  qr.addData(joinUrl);
-  qr.make();
+  const qrSvg = joinQr(joinUrl);
 
   return layout({
     title: `Directing ${roomId}`,
@@ -23,11 +20,12 @@ export function renderDirector(roomId: string, token: string, joinUrl: string, s
 
       <main>
         <section class="card invite">
-          <div class="qr" role="img" aria-label="QR code to join the room">${qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true })}</div>
+          <div class="qr" role="img" aria-label="QR code to join the room">${qrSvg}</div>
           <div>
             <h2>Players join at</h2>
             <p class="join-url"><a href="${esc(joinUrl)}">${esc(joinUrl.replace(/^https?:\/\//, ''))}</a></p>
             <p class="hint">Bookmark this page: its address is your director's key to room ${esc(roomId)}.</p>
+            <p class="hint"><a href="/${esc(roomId)}/screen" target="_blank" rel="noopener">Open the big-screen view</a> to project the QR code and player count behind you.</p>
           </div>
         </section>
 
@@ -85,17 +83,19 @@ export function renderDirector(roomId: string, token: string, joinUrl: string, s
                   <th scope="col" class="num" title="How far the device's clock is from the server's">Clock offset</th>
                   <th scope="col" class="num" title="Best network round trip; the estimate is accurate to within half of it">Round trip</th>
                   <th scope="col" class="num" title="Spread of the best offset estimates">Jitter</th>
-                  <th scope="col" class="num" title="Output latency reported by the device plus the player's manual compensation">Latency + trim</th>
+                  <th scope="col" class="num" title="Output latency the device reports about itself; already accounted for">Latency</th>
+                  <th scope="col" title="Extra milliseconds this device plays early, for latency it does not report. Raise it if the device sounds late, lower it if early.">Compensation</th>
                 </tr>
               </thead>
               <tbody data-roster>
-                <tr class="empty"><td colspan="10">Nobody has joined yet.</td></tr>
+                <tr class="empty"><td colspan="11">Nobody has joined yet.</td></tr>
               </tbody>
             </table>
           </div>
           <p class="hint">
             <strong>Sound check</strong> makes every device click and flash eight times at the same instants. Tight clicks mean you are ready;
-            a device that is audibly off should adjust its latency compensation.
+            for a device that is audibly off, press its <strong>Test</strong> button to hear it against this device alone, then raise its
+            compensation if it is late (Bluetooth speakers usually are) or lower it if it is early, and test again.
           </p>
         </section>
       </main>

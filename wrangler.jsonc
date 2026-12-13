@@ -9,6 +9,12 @@
   "compatibility_date": "2025-03-03",
   "account_id": "724e55bcae2b4d037e3e85b1a4716da1", // Sergey's Personal Account
   "preview_urls": true,
+  "routes": [
+    {
+      "pattern": "orchestra.sergeyche.dev",
+      "custom_domain": true
+    }
+  ],
   "migrations": [
     {
       "tag": "v1",

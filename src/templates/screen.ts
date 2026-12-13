@@ -1,0 +1,36 @@
+import { RoomState } from '../do';
+import { SCORE_META } from '../scores';
+import { esc, joinQr, layout } from './layout';
+
+export const playersLabel = (count: number) => (count === 1 ? 'player' : 'players');
+
+/** Projector view: join instructions and the size of the orchestra, readable from the back of the room. */
+export function renderScreen(roomId: string, joinUrl: string, state: RoomState, count: number): string {
+  const score = SCORE_META.find((s) => s.id === state.scoreId)!;
+
+  return layout({
+    title: `Orchestra ${roomId}`,
+    module: '/js/screen.js',
+    bodyClass: 'screen',
+    data: { roomId, state, count, scores: SCORE_META },
+    body: `
+    <orchestra-screen>
+      <div class="screen-qr" role="img" aria-label="QR code to join the room">${joinQr(joinUrl)}</div>
+
+      <div class="screen-info">
+        <p class="screen-lede">Join the orchestra — your phone is the instrument</p>
+        <p class="screen-url">${esc(joinUrl.replace(/^https?:\/\//, ''))}</p>
+
+        <p class="screen-count" aria-live="polite">
+          <strong data-count>${count}</strong> <span data-count-label>${playersLabel(count)}</span>
+        </p>
+
+        <div class="now" data-now>
+          <strong data-now-title>${esc(score.title)}</strong>
+          <span data-now-detail>${esc(score.composer)}</span>
+        </div>
+        <progress data-progress value="0" max="1" hidden></progress>
+      </div>
+    </orchestra-screen>`,
+  });
+}

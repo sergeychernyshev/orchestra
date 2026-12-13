@@ -1,3 +1,5 @@
+import qrcode from 'qrcode-generator';
+
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 
 export function esc(value: unknown): string {
@@ -26,4 +28,13 @@ export function layout(options: { title: string; body: string; module?: string; 
     ${options.body}
   </body>
 </html>`;
+}
+
+/** SVG QR code for the players' join address. */
+export function joinQr(joinUrl: string): string {
+  const qr = qrcode(0, 'M');
+  qr.addData(joinUrl);
+  qr.make();
+  // the QR standard requires a quiet zone of 4 modules on every side; margin is in the same units as cellSize
+  return qr.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
 }

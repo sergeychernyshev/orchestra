@@ -21,7 +21,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
           <label for="name">Your name</label>
           <input id="name" name="name" maxlength="40" autocomplete="nickname" required />
           <button class="primary">Join the orchestra</button>
-          <p class="hint">Turn your volume up and switch off silent mode. Keep this page open — your phone is the instrument.</p>
+          <p class="hint">Turn your volume up. Keep this page open — your phone is the instrument.</p>
         </form>
 
         <section data-stage hidden>
@@ -31,6 +31,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
               ${score.parts.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} · ${esc(p.instrument)}</option>`).join('')}
             </select>
           </p>
+          <p class="hint" data-extra hidden></p>
 
           <div class="now" data-now aria-live="polite">
             <strong data-now-title>Getting ready…</strong>
@@ -45,13 +46,7 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score): st
             <li data-check="audio">Audio <span></span></li>
           </ul>
 
-          <details class="card">
-            <summary>Sound settings</summary>
-            <p><button type="button" data-test>Play a test note</button></p>
-            <label for="trim">Latency compensation <output data-trim-out>0 ms</output></label>
-            <input id="trim" data-trim type="range" min="-300" max="300" step="5" value="0" />
-            <p class="hint">During the director's sound check, raise this if your clicks are late (Bluetooth speakers usually are), lower it if they are early.</p>
-          </details>
+          <p><button type="button" data-test>Play a test note</button></p>
         </section>
 
         <noscript><p class="error">This page needs JavaScript to keep time and make sound.</p></noscript>
