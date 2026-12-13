@@ -520,59 +520,76 @@ td select {
   color: var(--poor);
 }
 
-/* big-screen view projected behind the conductor */
+/* big-screen view projected behind the conductor: everything fits one screen, nothing scrolls */
 orchestra-screen {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 4vw;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 3vh 4vw;
   align-items: center;
-  min-height: 100vh;
-  padding: 4vw;
+  height: 100vh;
+  height: 100dvh;
+  padding: 3vh 4vw;
+}
+
+.screen-join {
+  grid-column: 1 / -1;
+  text-align: center;
+}
+
+.screen-join p {
+  margin: 0;
+}
+
+.screen-lede {
+  font-size: min(2.2vw, 4vh);
+  color: var(--muted);
+}
+
+.screen-url {
+  /* sized from the address's length so it always fits on one line (a monospace character is 0.6em wide) */
+  font:
+    700 min(6vw, 11vh, 92vw / (var(--chars) * 0.61)) ui-monospace,
+    monospace;
+  color: var(--accent);
+  white-space: nowrap;
 }
 
 .screen-qr {
-  background: #fff;
-  border-radius: 1.5vw;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-width: 0;
   line-height: 0;
-  max-width: 84vh;
-  width: 100%;
-  justify-self: center;
 }
 
 .screen-qr svg {
-  width: 100%;
+  /* as large a square as the space allows, whichever of width and height runs out first */
+  width: auto;
   height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  aspect-ratio: 1;
+  background: #fff;
+  border-radius: 1.5vw;
 }
 
 .screen-info {
   display: grid;
-  gap: 3vh;
+  gap: 2vh;
 }
 
 .screen-info p {
   margin: 0;
 }
 
-.screen-lede {
-  font-size: 2.2vw;
-  color: var(--muted);
-}
-
-.screen-url {
-  font:
-    700 3.2vw ui-monospace,
-    monospace;
-  color: var(--accent);
-  overflow-wrap: anywhere;
-}
-
 .screen-count {
-  font-size: 4vw;
+  font-size: min(4vw, 7vh);
   color: var(--muted);
 }
 
 .screen-count strong {
-  font-size: 14vw;
+  font-size: min(14vw, 24vh);
   line-height: 1;
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -580,34 +597,31 @@ orchestra-screen {
 
 .screen .now {
   min-height: 0;
-  padding: 2vw;
+  padding: min(2vw, 3vh);
   justify-items: start;
   text-align: left;
 }
 
 .screen .now strong {
-  font-size: 3vw;
+  font-size: min(3vw, 5.5vh);
 }
 
 .screen .now span {
-  font-size: 1.8vw;
+  font-size: min(1.8vw, 3.3vh);
 }
 
 .screen .now[data-mode='countdown'] strong {
-  font-size: 8vw;
+  font-size: min(8vw, 13vh);
 }
 
 .screen .now[data-mode='playing'] span {
-  font-size: 3vw;
+  font-size: min(3vw, 5.5vh);
 }
 
 @media (orientation: portrait) {
   orchestra-screen {
     grid-template-columns: 1fr;
-  }
-
-  .screen-qr {
-    max-width: 60vh;
+    grid-template-rows: auto minmax(0, 1fr) auto auto;
   }
 }
 
@@ -733,7 +747,6 @@ orchestra-conductor.closed main > :not([data-closed]) {
 
 orchestra-screen .credit {
   grid-column: 1 / -1;
-  align-self: end;
-  font-size: 1.3vw;
+  font-size: min(1.5vw, 3vh);
   margin: 0;
 }
