@@ -1,0 +1,374 @@
+import { DurableObject } from 'cloudflare:workers';
+import { DEFAULT_SCORE_ID, getScore, Score, scoreDurationMs } from './scores';
+
+/** Scheduled performance: everything is expressed in server time (ms since epoch). */
+export type Playback = { scoreId: string; bpm: number; startAt: number; endAt: number };
+
+/** Room state shared with every connected client and used for server-side rendering. */
+export type RoomState = { scoreId: string; playback: Playback | null };
+
+/** What every player's device reports about itself so the director can judge readiness. */
+export type PlayerStatus = {
+  offset: number; // server clock - device clock, ms
+  rtt: number; // best round trip, ms
+  jitter: number; // spread of the offset estimates, ms
+  samples: number; // number of sync round trips taken
+  loaded: number; // resources downloaded and decoded
+  total: number; // resources needed
+  audio: boolean; // audio output unlocked by a user gesture
+  trim: number; // manual latency compensation, ms
+  latency: number; // output latency reported by the device, ms
+};
+
+export type PlayerInfo = { id: string; name: string; partId: string | null; status: PlayerStatus | null };
+
+type Role = 'director' | 'player';
+type Attachment = { role: Role; id: string; name: string; partId: string | null; status: PlayerStatus | null };
+
+const LEAD_MIN_MS = 2_000;
+const LEAD_MAX_MS = 20_000;
+const CLOSE_REPLACED = 4000;
+
+const num = (value: unknown, min: number, max: number): number => {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+  return Math.min(max, Math.max(min, n));
+};
+
+/** One room = one Durable Object: SQLite for anything that must survive, hibernatable WebSockets for coordination. */
+export class OrchestraDO extends DurableObject<Env> {
+  sql: SqlStorage;
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS players (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL DEFAULT '',
+        part_id TEXT,
+        updated_at INTEGER NOT NULL
+      );
+    `);
+  }
+
+  // ---------- storage helpers ----------
+
+  private get(key: string): string | null {
+    const rows = this.sql.exec<{ value: string }>('SELECT value FROM kv WHERE key = ?', key).toArray();
+    return rows.length ? rows[0].value : null;
+  }
+
+  private put(key: string, value: string) {
+    this.sql.exec('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
+  }
+
+  private delete(key: string) {
+    this.sql.exec('DELETE FROM kv WHERE key = ?', key);
+  }
+
+  private savePlayer(a: Attachment) {
+    this.sql.exec(
+      `INSERT INTO players (id, name, part_id, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT (id) DO UPDATE SET name = excluded.name, part_id = excluded.part_id, updated_at = excluded.updated_at`,
+      a.id,
+      a.name,
+      a.partId,
+      Date.now(),
+    );
+  }
+
+  // ---------- room state ----------
+
+  private score(): Score {
+    return getScore(this.get('score_id')) ?? getScore(DEFAULT_SCORE_ID)!;
+  }
+
+  private playback(): Playback | null {
+    const raw = this.get('playback');
+    if (!raw) return null;
+    const playback = JSON.parse(raw) as Playback;
+    return playback.endAt > Date.now() ? playback : null;
+  }
+
+  private roomState(): RoomState {
+    return { scoreId: this.score().id, playback: this.playback() };
+  }
+
+  // ---------- RPC used by the worker for routing and server-side rendering ----------
+
+  async exists(): Promise<boolean> {
+    return this.get('token_hash') !== null;
+  }
+
+  async getState(): Promise<RoomState> {
+    return this.roomState();
+  }
+
+  /** Creates the room, making the bearer of this token its director. Fails if the room is taken. */
+  async create(token: string): Promise<boolean> {
+    if (!token || this.get('token_hash') !== null) return false;
+    this.put('token_hash', await this.hashToken(token));
+    this.put('score_id', DEFAULT_SCORE_ID);
+    return true;
+  }
+
+  async checkToken(token: string): Promise<boolean> {
+    const stored = this.get('token_hash');
+    if (!token || !stored) return false;
+    const hash = await this.hashToken(token);
+    // constant-time comparison of the two hex digests
+    let diff = hash.length ^ stored.length;
+    for (let i = 0; i < hash.length; i++) diff |= hash.charCodeAt(i) ^ stored.charCodeAt(i % stored.length);
+    return diff === 0;
+  }
+
+  private async hashToken(token: string): Promise<string> {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+    return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+
+  // ---------- WebSocket handshake ----------
+
+  async fetch(request: Request): Promise<Response> {
+    if (request.headers.get('Upgrade') !== 'websocket') {
+      return new Response('Expected Upgrade: websocket', { status: 426 });
+    }
+    if (!(await this.exists())) {
+      return new Response('No such room', { status: 404 });
+    }
+
+    const url = new URL(request.url);
+    const token = url.searchParams.get('token');
+    const sessionId = url.searchParams.get('sessionId') ?? '';
+
+    let attachment: Attachment;
+    if (token) {
+      if (!(await this.checkToken(token))) return new Response('Invalid token', { status: 403 });
+      attachment = { role: 'director', id: 'director', name: 'Director', partId: null, status: null };
+    } else {
+      const id = /^[0-9a-f-]{36}$/.test(sessionId) ? sessionId : crypto.randomUUID();
+      const known = this.sql
+        .exec<{ name: string; part_id: string | null }>('SELECT name, part_id FROM players WHERE id = ?', id)
+        .toArray()[0];
+      // a device that reconnects (or opens a second tab) replaces its previous connection
+      for (const old of this.ctx.getWebSockets(`id:${id}`)) old.close(CLOSE_REPLACED, 'Replaced by a newer connection');
+
+      const score = this.score();
+      const partId = score.parts.some((p) => p.id === known?.part_id) ? known!.part_id : this.leastPopulatedPart(score);
+      attachment = { role: 'player', id, name: known?.name ?? '', partId, status: null };
+      this.savePlayer(attachment);
+    }
+
+    const { 0: client, 1: server } = new WebSocketPair();
+    // hibernatable: the runtime keeps the socket open while this object is evicted from memory;
+    // everything we need to know about the connection lives in its tags and attachment.
+    this.ctx.acceptWebSocket(server, [attachment.role, `id:${attachment.id}`]);
+    server.serializeAttachment(attachment);
+
+    this.send(server, {
+      type: 'welcome',
+      you: this.info(attachment),
+      state: this.roomState(),
+      ...(attachment.role === 'director' ? { players: this.roster() } : {}),
+    });
+    if (attachment.role === 'player') this.toDirectors({ type: 'player', player: this.info(attachment) });
+
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // ---------- messaging helpers ----------
+
+  private attachment(ws: WebSocket): Attachment {
+    return ws.deserializeAttachment() as Attachment;
+  }
+
+  private info(a: Attachment): PlayerInfo {
+    return { id: a.id, name: a.name, partId: a.partId, status: a.status };
+  }
+
+  private roster(except?: WebSocket): PlayerInfo[] {
+    return this.ctx
+      .getWebSockets('player')
+      .filter((ws) => ws !== except && ws.readyState === WebSocket.OPEN)
+      .map((ws) => this.info(this.attachment(ws)));
+  }
+
+  private leastPopulatedPart(score: Score, except?: WebSocket): string {
+    const counts = new Map(score.parts.map((p) => [p.id, 0]));
+    for (const player of this.roster(except)) {
+      if (player.partId && counts.has(player.partId)) counts.set(player.partId, counts.get(player.partId)! + 1);
+    }
+    return [...counts.entries()].sort((a, b) => a[1] - b[1])[0][0];
+  }
+
+  private send(ws: WebSocket, message: object) {
+    try {
+      ws.send(JSON.stringify(message));
+    } catch (err) {
+      // the socket is gone; webSocketClose will tidy up
+    }
+  }
+
+  private broadcast(message: object, tag?: Role) {
+    const text = JSON.stringify(message);
+    for (const ws of this.ctx.getWebSockets(tag)) {
+      try {
+        ws.send(text);
+      } catch (err) {}
+    }
+  }
+
+  private toDirectors(message: object) {
+    this.broadcast(message, 'director');
+  }
+
+  private updatePlayer(ws: WebSocket, a: Attachment, persist: boolean) {
+    ws.serializeAttachment(a);
+    if (persist) this.savePlayer(a);
+    this.toDirectors({ type: 'player', player: this.info(a) });
+  }
+
+  // ---------- WebSocket events ----------
+
+  async webSocketMessage(ws: WebSocket, raw: ArrayBuffer | string) {
+    if (typeof raw !== 'string') return;
+    let message: any;
+    try {
+      message = JSON.parse(raw);
+    } catch (err) {
+      return;
+    }
+    if (!message || typeof message.type !== 'string') return;
+
+    // Time sync: echo the client's timestamp with ours. Kept first and free of storage access
+    // so the reply leaves as quickly as possible after the message arrived.
+    if (message.type === 'sync') {
+      ws.send(JSON.stringify({ type: 'sync', t0: message.t0, t1: Date.now() }));
+      return;
+    }
+
+    const a = this.attachment(ws);
+    const score = this.score();
+
+    if (a.role === 'player') {
+      switch (message.type) {
+        case 'hello':
+          a.name = String(message.name ?? '')
+            .trim()
+            .slice(0, 40);
+          this.updatePlayer(ws, a, true);
+          return;
+
+        case 'part':
+          if (!score.parts.some((p) => p.id === message.partId)) return;
+          a.partId = message.partId;
+          this.updatePlayer(ws, a, true);
+          this.send(ws, { type: 'you', you: this.info(a) });
+          return;
+
+        case 'status': {
+          const s = message.status ?? {};
+          a.status = {
+            offset: num(s.offset, -1e13, 1e13),
+            rtt: num(s.rtt, 0, 60_000),
+            jitter: num(s.jitter, 0, 60_000),
+            samples: num(s.samples, 0, 1e6),
+            loaded: num(s.loaded, 0, 1000),
+            total: num(s.total, 0, 1000),
+            audio: s.audio === true,
+            trim: num(s.trim, -1000, 1000),
+            latency: num(s.latency, 0, 5000),
+          };
+          // statuses change every few seconds: keep them in the attachment only, no SQL write
+          this.updatePlayer(ws, a, false);
+          return;
+        }
+      }
+      return;
+    }
+
+    // director-only commands
+    switch (message.type) {
+      case 'assign': {
+        if (!score.parts.some((p) => p.id === message.partId)) return;
+        for (const target of this.ctx.getWebSockets(`id:${String(message.playerId)}`)) {
+          const t = this.attachment(target);
+          if (t.role !== 'player') continue;
+          t.partId = message.partId;
+          this.updatePlayer(target, t, true);
+          this.send(target, { type: 'you', you: this.info(t) });
+        }
+        return;
+      }
+
+      case 'score': {
+        const next = getScore(message.scoreId);
+        if (!next || this.playback()) return;
+        this.put('score_id', next.id);
+        // parts differ between scores: deal players out evenly across the new parts
+        this.ctx.getWebSockets('player').forEach((target, i) => {
+          const t = this.attachment(target);
+          t.partId = next.parts[i % next.parts.length].id;
+          target.serializeAttachment(t);
+          this.savePlayer(t);
+          this.send(target, { type: 'you', you: this.info(t) });
+        });
+        this.broadcast({ type: 'state', state: this.roomState() });
+        this.toDirectors({ type: 'roster', players: this.roster() });
+        return;
+      }
+
+      case 'start': {
+        if (this.playback()) return;
+        const startAt = Date.now() + num(message.leadMs, LEAD_MIN_MS, LEAD_MAX_MS);
+        const playback: Playback = { scoreId: score.id, bpm: score.bpm, startAt, endAt: startAt + scoreDurationMs(score) + 1500 };
+        this.put('playback', JSON.stringify(playback));
+        // the alarm returns the room to idle when the piece is over, even if everyone is hibernating
+        await this.ctx.storage.setAlarm(playback.endAt);
+        this.broadcast({ type: 'state', state: this.roomState() });
+        return;
+      }
+
+      case 'stop':
+        await this.ctx.storage.deleteAlarm();
+        this.delete('playback');
+        this.broadcast({ type: 'state', state: this.roomState() });
+        return;
+
+      case 'check': {
+        // sound / time check: every device plays the same clicks at the same server times
+        if (this.playback()) return;
+        const intervalMs = 500;
+        const startAt = Math.ceil((Date.now() + 1500) / intervalMs) * intervalMs;
+        this.broadcast({ type: 'check', startAt, count: 8, intervalMs });
+        return;
+      }
+    }
+  }
+
+  async alarm() {
+    this.delete('playback');
+    this.broadcast({ type: 'state', state: this.roomState() });
+  }
+
+  async webSocketClose(ws: WebSocket, code: number, reason: string, wasClean: boolean) {
+    this.left(ws);
+    try {
+      ws.close(code === 1005 || code === 1006 ? 1000 : code, 'Closing');
+    } catch (err) {}
+  }
+
+  async webSocketError(ws: WebSocket) {
+    this.left(ws);
+  }
+
+  private left(ws: WebSocket) {
+    const a = this.attachment(ws);
+    if (a?.role !== 'player') return;
+    // a replaced connection has a live successor with the same id: the player did not leave
+    const successor = this.ctx.getWebSockets(`id:${a.id}`).some((other) => other !== ws && other.readyState === WebSocket.OPEN);
+    if (!successor) this.toDirectors({ type: 'left', id: a.id });
+  }
+}

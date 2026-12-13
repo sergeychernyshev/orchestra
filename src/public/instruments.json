@@ -1,0 +1,44 @@
+{
+  "flute": {
+    "name": "Flute",
+    "sustain": true,
+    "gain": 0.7,
+    "samples": [
+      { "midi": 72, "url": "/samples/flute-72.wav" },
+      { "midi": 81, "url": "/samples/flute-81.wav" }
+    ]
+  },
+  "violin": {
+    "name": "Violin",
+    "sustain": true,
+    "gain": 0.6,
+    "samples": [
+      { "midi": 57, "url": "/samples/violin-57.wav" },
+      { "midi": 66, "url": "/samples/violin-66.wav" }
+    ]
+  },
+  "cello": {
+    "name": "Cello",
+    "sustain": true,
+    "gain": 0.8,
+    "samples": [
+      { "midi": 43, "url": "/samples/cello-43.wav" },
+      { "midi": 52, "url": "/samples/cello-52.wav" }
+    ]
+  },
+  "marimba": {
+    "name": "Marimba",
+    "sustain": false,
+    "gain": 0.9,
+    "samples": [
+      { "midi": 60, "url": "/samples/marimba-60.wav" },
+      { "midi": 69, "url": "/samples/marimba-69.wav" }
+    ]
+  },
+  "timpani": {
+    "name": "Timpani",
+    "sustain": false,
+    "gain": 1,
+    "samples": [{ "midi": 45, "url": "/samples/timpani-45.wav" }]
+  }
+}

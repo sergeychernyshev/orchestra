@@ -1,0 +1,73 @@
+// WebSocket connection to the room's Durable Object. Messages arrive as events named after their type.
+
+const SESSION_KEY = 'orchestra:session';
+const CLOSE_REPLACED = 4000;
+
+export class Room extends EventTarget {
+  connected = false;
+  #ws = null;
+  #url;
+  #retry = 0;
+  #closed = false;
+
+  constructor({ roomId, token }) {
+    super();
+    const url = new URL('/websocket', location.href);
+    url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    url.searchParams.set('room', roomId);
+    if (token) url.searchParams.set('token', token);
+    this.#url = url;
+
+    // the server remembers a device by its session id, so a reconnect keeps name and part
+    this.addEventListener('welcome', (e) => {
+      if (!token) localStorage.setItem(SESSION_KEY, e.detail.you.id);
+    });
+  }
+
+  connect() {
+    const session = localStorage.getItem(SESSION_KEY);
+    if (session && !this.#url.searchParams.has('token')) this.#url.searchParams.set('sessionId', session);
+
+    const ws = new WebSocket(this.#url);
+    this.#ws = ws;
+
+    ws.addEventListener('open', () => {
+      this.connected = true;
+      this.#retry = 0;
+      this.dispatchEvent(new Event('open'));
+    });
+
+    ws.addEventListener('message', (event) => {
+      let message;
+      try {
+        message = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      this.dispatchEvent(new CustomEvent(message.type, { detail: message }));
+    });
+
+    ws.addEventListener('close', (event) => {
+      if (this.#ws !== ws) return;
+      this.connected = false;
+      this.#ws = null;
+      if (event.code === CLOSE_REPLACED) {
+        this.#closed = true;
+        this.dispatchEvent(new Event('replaced'));
+        return;
+      }
+      this.dispatchEvent(new Event('close'));
+      if (this.#closed) return;
+      const delay = Math.min(5000, 500 * 2 ** this.#retry++);
+      setTimeout(() => this.connect(), delay);
+    });
+  }
+
+  send(message) {
+    if (this.#ws?.readyState === WebSocket.OPEN) this.#ws.send(JSON.stringify(message));
+  }
+}
+
+export function roomData() {
+  return JSON.parse(document.getElementById('room-data').textContent);
+}

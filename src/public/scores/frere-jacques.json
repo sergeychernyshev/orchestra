@@ -1,0 +1,34 @@
+{
+  "id": "frere-jacques",
+  "title": "Frère Jacques (four-part round)",
+  "composer": "Traditional",
+  "bpm": 112,
+  "beatsPerBar": 4,
+  "bars": 22,
+  "parts": [
+    {
+      "id": "voice-1",
+      "name": "Voice 1",
+      "instrument": "flute",
+      "notes": "C5 D5 E5 C5 | C5 D5 E5 C5 | E5 F5 G5:2 | E5 F5 G5:2 | G5:.5 A5:.5 G5:.5 F5:.5 E5 C5 | G5:.5 A5:.5 G5:.5 F5:.5 E5 C5 | C5 G4 C5:2 | C5 G4 C5:2 | C5 D5 E5 C5 | C5 D5 E5 C5 | E5 F5 G5:2 | E5 F5 G5:2 | G5:.5 A5:.5 G5:.5 F5:.5 E5 C5 | G5:.5 A5:.5 G5:.5 F5:.5 E5 C5 | C5 G4 C5:2 | C5 G4 C5:2 | r:24"
+    },
+    {
+      "id": "voice-2",
+      "name": "Voice 2",
+      "instrument": "violin",
+      "notes": "r:8 | C4 D4 E4 C4 | C4 D4 E4 C4 | E4 F4 G4:2 | E4 F4 G4:2 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | C4 G3 C4:2 | C4 G3 C4:2 | C4 D4 E4 C4 | C4 D4 E4 C4 | E4 F4 G4:2 | E4 F4 G4:2 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | C4 G3 C4:2 | C4 G3 C4:2 | r:16"
+    },
+    {
+      "id": "voice-3",
+      "name": "Voice 3",
+      "instrument": "marimba",
+      "notes": "r:16 | C4 D4 E4 C4 | C4 D4 E4 C4 | E4 F4 G4:2 | E4 F4 G4:2 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | C4 G3 C4:2 | C4 G3 C4:2 | C4 D4 E4 C4 | C4 D4 E4 C4 | E4 F4 G4:2 | E4 F4 G4:2 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 | C4 G3 C4:2 | C4 G3 C4:2 | r:8"
+    },
+    {
+      "id": "voice-4",
+      "name": "Voice 4",
+      "instrument": "cello",
+      "notes": "r:24 | C3 D3 E3 C3 | C3 D3 E3 C3 | E3 F3 G3:2 | E3 F3 G3:2 | G3:.5 A3:.5 G3:.5 F3:.5 E3 C3 | G3:.5 A3:.5 G3:.5 F3:.5 E3 C3 | C3 G2 C3:2 | C3 G2 C3:2 | C3 D3 E3 C3 | C3 D3 E3 C3 | E3 F3 G3:2 | E3 F3 G3:2 | G3:.5 A3:.5 G3:.5 F3:.5 E3 C3 | G3:.5 A3:.5 G3:.5 F3:.5 E3 C3 | C3 G2 C3:2 | C3 G2 C3:2"
+    }
+  ]
+}
