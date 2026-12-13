@@ -266,7 +266,8 @@ export class Performer extends EventTarget {
     const start = Math.max(when, ctx.currentTime);
     const source = ctx.createBufferSource();
     source.buffer = loaded.buffer;
-    source.playbackRate.value = 2 ** ((midi - sample.midi) / 12);
+    // drums and cymbals have one recording and no pitch to follow
+    if (!instrument.unpitched) source.playbackRate.value = 2 ** ((midi - sample.midi) / 12);
 
     const gain = ctx.createGain();
     gain.gain.value = level;
