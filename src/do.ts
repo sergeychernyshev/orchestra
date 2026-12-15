@@ -40,7 +40,6 @@ export type RoomState = {
   /** The conductor has chosen a concert without flashing lights, so nobody needs to be asked about them. */
   flashRuledOut: boolean;
   playback: Playback | null;
-  closed: boolean;
 };
 
 /** What every player's device reports about itself so the conductor can judge readiness. */
@@ -88,6 +87,8 @@ export type FlashStatus = { sensitive: boolean };
 const MAX_UPLOADS = 12;
 // a row of the SQLite store holds 2 MB at most; the longest symphonic movement is a fraction of this
 const MAX_SCORE_CHARS = 1_500_000;
+// a hall nobody has been connected to for this long is deleted, as if its conductor had closed it
+const EXPIRY_MS = 14 * 24 * 60 * 60 * 1000;
 const LEAD_MIN_MS = 2_000;
 const LEAD_MAX_MS = 20_000;
 const CLOSE_REPLACED = 4000;
@@ -102,19 +103,48 @@ const num = (value: unknown, min: number, max: number): number => {
 };
 
 /** One room = one Durable Object: SQLite for anything that must survive, hibernatable WebSockets for coordination. */
-export class OrchestraDO extends DurableObject<Env> {
+export class ConcertHallDO extends DurableObject<Env> {
   sql: SqlStorage;
+  /**
+   * Whether this hall has its tables. A code nobody opened a hall with, or one whose hall has closed, has
+   * nothing stored at all: the object is only looked at, never written to, so nothing of it is kept.
+   */
+  private stored: boolean;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
+    this.stored = this.sql.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'kv'").toArray().length > 0;
+    if (!this.stored) return;
+    // added after the first release: rooms created before it lack the column
+    try {
+      this.sql.exec('ALTER TABLE players ADD COLUMN trim INTEGER NOT NULL DEFAULT 0');
+    } catch (err) {}
+    // halls closed before closing deleted them only left a mark: clear those out when they are next touched
+    if (this.get('closed') !== null) ctx.waitUntil(this.wipe());
+    // and halls opened before abandoned ones were cleared away have no alarm set to check on them
+    else ctx.waitUntil(ctx.storage.getAlarm().then((alarm) => (alarm === null ? this.checkBackLater() : undefined)));
+  }
 
+  /** How long a hall may stand empty. The variable is for trying this out without waiting two weeks. */
+  private expiryMs(): number {
+    return Number((this.env as { HALL_EXPIRY_MS?: string }).HALL_EXPIRY_MS) || EXPIRY_MS;
+  }
+
+  /** Sets the alarm that looks whether the hall has been abandoned (see alarm()). */
+  private async checkBackLater(at = Date.now() + this.expiryMs()) {
+    await this.ctx.storage.setAlarm(at);
+  }
+
+  /** The tables of a hall that is being opened. */
+  private setup() {
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS players (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL DEFAULT '',
         part_id TEXT,
+        trim INTEGER NOT NULL DEFAULT 0,
         updated_at INTEGER NOT NULL
       );
       CREATE TABLE IF NOT EXISTS scores (
@@ -124,15 +154,21 @@ export class OrchestraDO extends DurableObject<Env> {
         created_at INTEGER NOT NULL
       );
     `);
-    // added after the first release: rooms created before it lack the column
-    try {
-      this.sql.exec('ALTER TABLE players ADD COLUMN trim INTEGER NOT NULL DEFAULT 0');
-    } catch (err) {}
+    this.stored = true;
+  }
+
+  /** Deletes everything this hall stored, tables included, so that the object itself ceases to exist. */
+  private async wipe() {
+    this.stored = false;
+    this.uploadsCache = null;
+    await this.ctx.storage.deleteAlarm();
+    await this.ctx.storage.deleteAll();
   }
 
   // ---------- storage helpers ----------
 
   private get(key: string): string | null {
+    if (!this.stored) return null;
     const rows = this.sql.exec<{ value: string }>('SELECT value FROM kv WHERE key = ?', key).toArray();
     return rows.length ? rows[0].value : null;
   }
@@ -171,6 +207,7 @@ export class OrchestraDO extends DurableObject<Env> {
 
   /** Pieces uploaded to this hall, without their notes; read from storage once and then kept in memory. */
   private uploads(): Score[] {
+    if (!this.stored) return [];
     this.uploadsCache ??= this.sql
       .exec<{ meta: string }>('SELECT meta FROM scores ORDER BY created_at, id')
       .toArray()
@@ -216,11 +253,6 @@ export class OrchestraDO extends DurableObject<Env> {
     return playback.endAt > Date.now() ? playback : null;
   }
 
-  /** A closed room keeps no connections: the concert is over and devices have been told to stand down. */
-  private closed(): boolean {
-    return this.get('closed') !== null;
-  }
-
   private roomState(): RoomState {
     return {
       scoreId: this.score().id,
@@ -230,7 +262,6 @@ export class OrchestraDO extends DurableObject<Env> {
       noFlash: this.noFlash(),
       flashRuledOut: this.get('no_flash') === '1',
       playback: this.playback(),
-      closed: this.closed(),
     };
   }
 
@@ -251,8 +282,11 @@ export class OrchestraDO extends DurableObject<Env> {
   /** Creates the room, making the bearer of this token its conductor. Fails if the room is taken. */
   async create(token: string): Promise<boolean> {
     if (!token || this.get('token_hash') !== null) return false;
+    this.setup();
     this.put('token_hash', await this.hashToken(token));
     this.put('score_id', DEFAULT_SCORE_ID);
+    this.put('last_active', String(Date.now()));
+    await this.checkBackLater();
     return true;
   }
 
@@ -260,7 +294,7 @@ export class OrchestraDO extends DurableObject<Env> {
 
   /** Keeps an uploaded piece for as long as this hall is open. */
   async addScore(score: Score): Promise<{ id: string } | { error: string }> {
-    if (!(await this.exists()) || this.closed()) return { error: 'This concert hall is closed.' };
+    if (!(await this.exists())) return { error: 'This concert hall is closed.' };
     if (this.uploads().length >= MAX_UPLOADS)
       return { error: `A concert hall holds ${MAX_UPLOADS} uploaded pieces. Remove one to add another.` };
     const id = `${UPLOAD_PREFIX}${crypto.randomUUID().slice(0, 8)}`;
@@ -310,6 +344,7 @@ export class OrchestraDO extends DurableObject<Env> {
 
   /** The whole piece, notes included, as players' devices download it. */
   async getScoreJson(id: string): Promise<string | null> {
+    if (!this.stored) return null;
     return this.sql.exec<{ json: string }>('SELECT json FROM scores WHERE id = ?', id).toArray()[0]?.json ?? null;
   }
 
@@ -335,10 +370,8 @@ export class OrchestraDO extends DurableObject<Env> {
       return new Response('Expected Upgrade: websocket', { status: 426 });
     }
     if (!(await this.exists())) {
-      return new Response('No such room', { status: 404 });
-    }
-    if (this.closed()) {
-      // answer with the same close code the room used, so a device that missed it stops reconnecting too
+      // A hall that has closed is gone without a trace. Answer with the close code it used, so that a device
+      // which missed the closing stops reconnecting too.
       const { 0: client, 1: server } = new WebSocketPair();
       server.accept();
       server.close(CLOSE_ENDED, 'Room closed');
@@ -606,7 +639,8 @@ export class OrchestraDO extends DurableObject<Env> {
   // ---------- WebSocket events ----------
 
   async webSocketMessage(ws: WebSocket, raw: ArrayBuffer | string) {
-    if (typeof raw !== 'string') return;
+    // a message that was on its way while the hall closed
+    if (typeof raw !== 'string' || !this.stored) return;
     let message: any;
     try {
       message = JSON.parse(raw);
@@ -745,27 +779,22 @@ export class OrchestraDO extends DurableObject<Env> {
       }
 
       case 'stop':
-        await this.ctx.storage.deleteAlarm();
+        // the alarm goes back to watching for an abandoned hall
+        await this.checkBackLater();
         this.delete('playback');
         this.broadcast({ type: 'state', state: this.roomState() });
         return;
 
       case 'close': {
-        // The concert is over. Dropping every connection lets this object be evicted for good, and the
-        // close code tells each device to release its audio, timers and wake lock instead of reconnecting.
-        await this.ctx.storage.deleteAlarm();
-        this.delete('playback');
-        this.delete('flash_no');
-        this.put('closed', '1');
-        this.sql.exec('DELETE FROM players');
-        // the conductor's uploaded pieces lived in this hall only
-        this.sql.exec('DELETE FROM scores');
-        this.uploadsCache = null;
+        // The concert is over. The close code tells each device to release its audio, timers and wake lock
+        // instead of reconnecting. Then everything the hall stored is deleted, the conductor's uploaded pieces
+        // and the conductor's key included: with nothing stored and nobody connected, the object is gone.
         for (const socket of this.ctx.getWebSockets()) {
           try {
             socket.close(CLOSE_ENDED, 'Room closed');
           } catch (err) {}
         }
+        await this.wipe();
         return;
       }
 
@@ -809,12 +838,31 @@ export class OrchestraDO extends DurableObject<Env> {
     }
   }
 
+  /**
+   * One alarm does two jobs. At the end of a piece it returns the hall to idle. Otherwise it looks whether the
+   * hall has been abandoned: with nobody connected since the last one left, two weeks ago or more, the hall is
+   * deleted just as if its conductor had closed it.
+   */
   async alarm() {
-    this.delete('playback');
-    this.broadcast({ type: 'state', state: this.roomState() });
+    if (!this.stored) return;
+    if (this.get('playback') !== null) {
+      this.delete('playback');
+      this.broadcast({ type: 'state', state: this.roomState() });
+    }
+    // sleeping connections count: a phone left on a stand is still in the hall
+    if (this.ctx.getWebSockets().length > 0) return this.checkBackLater();
+    const emptySince = Number(this.get('last_active') ?? 0);
+    if (emptySince + this.expiryMs() <= Date.now()) return this.wipe();
+    return this.checkBackLater(emptySince + this.expiryMs());
+  }
+
+  /** Notes when a device left, so that the alarm can tell how long the hall has stood empty. */
+  private seen() {
+    if (this.stored) this.put('last_active', String(Date.now()));
   }
 
   async webSocketClose(ws: WebSocket, code: number, reason: string, wasClean: boolean) {
+    this.seen();
     this.left(ws);
     try {
       ws.close(code === 1005 || code === 1006 ? 1000 : code, 'Closing');
@@ -822,13 +870,14 @@ export class OrchestraDO extends DurableObject<Env> {
   }
 
   async webSocketError(ws: WebSocket) {
+    this.seen();
     this.left(ws);
   }
 
   private left(ws: WebSocket) {
     const a = this.attachment(ws);
     // when the room closes everybody leaves at once: nothing to announce or re-deal
-    if (a?.role !== 'player' || this.closed()) return;
+    if (a?.role !== 'player' || !this.stored) return;
     // a replaced connection has a live successor with the same id: the player did not leave
     const successor = this.ctx.getWebSockets(`id:${a.id}`).some((other) => other !== ws && other.readyState === WebSocket.OPEN);
     if (successor) return;

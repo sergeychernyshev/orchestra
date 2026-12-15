@@ -11,12 +11,12 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
 
   return layout({
     title: `Conducting ${roomId}`,
-    module: state.closed ? undefined : '/js/conductor.js',
+    module: '/js/conductor.js',
     icons: true,
     bodyClass: `conductor${state.noFlash ? ' no-flash' : ''}`,
     data: { roomId, token, state, scores: SCORE_META, sets: SET_META, instruments: INSTRUMENT_CHOICES },
     body: `
-    <orchestra-conductor${state.closed ? ' class="closed"' : ''}>
+    <orchestra-conductor>
       <header>
         <a href="/" class="brand">Orchestra</a>
         <span class="room-code">${esc(roomId)}</span>
@@ -28,7 +28,7 @@ export function renderConductor(roomId: string, token: string, joinUrl: string, 
 
       <main>
         <p class="notice" data-flash-note role="status" hidden>Flashing lights are off: someone has asked for none, or has not answered yet. They stay off until everyone has said they are fine with them.</p>
-        <section class="card" data-closed${state.closed ? '' : ' hidden'}>
+        <section class="card" data-closed hidden>
           <h2>This concert hall is closed</h2>
           <p>Everyone has been disconnected and thanked. <a href="/">Open a new concert hall</a> for the next concert.</p>
         </section>

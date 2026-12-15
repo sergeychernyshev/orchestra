@@ -19,6 +19,13 @@
     {
       "tag": "v1",
       "new_sqlite_classes": ["OrchestraDO"]
+    },
+    // Every hall that existed was deleted here: deleting a class destroys all its objects and their data.
+    // The halls have lived in a class of a new name since.
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["ConcertHallDO"],
+      "deleted_classes": ["OrchestraDO"]
     }
   ],
   "assets": {
@@ -28,7 +35,7 @@
   "durable_objects": {
     "bindings": [
       {
-        "class_name": "OrchestraDO",
+        "class_name": "ConcertHallDO",
         "name": "ORCHESTRA_DO"
       }
     ]
@@ -56,7 +63,7 @@
     "durable_objects": {
       "bindings": [
         {
-          "class_name": "OrchestraDO",
+          "class_name": "ConcertHallDO",
           "name": "ORCHESTRA_DO"
         }
       ]
