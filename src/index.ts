@@ -1,4 +1,4 @@
-import { cleanName, OrchestraDO } from './do';
+import { cleanName, ConcertHallDO } from './do';
 import { findScore, UPLOAD_PREFIX } from './scores';
 import { convertUpload, reviseUpload } from './upload';
 import { serveSet } from './sets';
@@ -6,9 +6,8 @@ import { renderLanding } from './templates/landing';
 import { renderPlayer } from './templates/player';
 import { renderConductor } from './templates/conductor';
 import { renderScreen } from './templates/screen';
-import { renderClosed } from './templates/layout';
 
-export { OrchestraDO } from './do';
+export { ConcertHallDO } from './do';
 
 const ROOM_PATTERN = /^[A-Z]{3}-[0-9]{3}$/;
 // no I, L or O: room codes get read aloud and typed on phones
@@ -50,7 +49,7 @@ function normalizeRoomId(input: string | null): string | null {
   return ROOM_PATTERN.test(id) ? id : null;
 }
 
-function room(env: Env, roomId: string): DurableObjectStub<OrchestraDO> {
+function room(env: Env, roomId: string): DurableObjectStub<ConcertHallDO> {
   return env.ORCHESTRA_DO.get(env.ORCHESTRA_DO.idFromName(roomId));
 }
 
@@ -108,19 +107,20 @@ export default {
       }
       const stub = room(env, roomId);
       if (!(await stub.exists())) {
-        return html(renderLanding(`There is no concert hall ${roomId}. Check the code with your conductor.`), 404);
+        return html(
+          renderLanding(`There is no concert hall ${roomId}. Check the code with your conductor; a hall is gone once its concert is over.`),
+          404,
+        );
       }
 
       if (parts.length === 1) {
         const state = await stub.getState();
-        if (state.closed) return html(renderClosed(roomId));
         return html(renderPlayer(roomId, state, findScore(state), rememberedName(request)));
       }
 
       // Big-screen view to project behind the conductor: QR code and head count, nothing secret
       if (parts.length === 2 && parts[1] === 'screen') {
         const [state, count] = await Promise.all([stub.getState(), stub.getPlayerCount()]);
-        if (state.closed) return html(renderClosed(roomId));
         return html(renderScreen(roomId, `${url.origin}/${roomId}`, state, count));
       }
 

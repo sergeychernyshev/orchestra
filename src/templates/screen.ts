@@ -42,6 +42,6 @@ export function renderScreen(roomId: string, joinUrl: string, state: RoomState, 
       ${credits(state, 'credit')}
       <button type="button" class="screen-full" data-fullscreen hidden>Full screen</button>
     </orchestra-screen>
-    ${curtain(false)}`,
+    ${curtain()}`,
   });
 }

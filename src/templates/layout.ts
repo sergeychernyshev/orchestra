@@ -52,21 +52,15 @@ export function joinQr(joinUrl: string): string {
 }
 
 /**
- * The closing curtain. Rendered hidden into live pages, so they can draw it the moment the room closes,
- * and visible on its own for anyone who opens a room that has already closed.
+ * The closing curtain. Rendered hidden into live pages, so they can draw it the moment the room closes.
  */
-export function curtain(open: boolean): string {
+export function curtain(): string {
   return `
-    <div class="curtain" data-curtain${open ? '' : ' hidden'}>
+    <div class="curtain" data-curtain hidden>
       <div class="drape left"></div>
       <div class="drape right"></div>
       <p class="curtain-text" role="status"><strong>Thank you!</strong><span>The concert is over. You can close this page.</span></p>
     </div>`;
-}
-
-/** What players and the big screen get when the room has already closed: no script, nothing left running. */
-export function renderClosed(roomId: string): string {
-  return layout({ title: `Orchestra ${roomId}`, body: curtain(true) });
 }
 
 /** Both credit lines: who made the sounds in use, and who typeset the score when it asks to be credited. */

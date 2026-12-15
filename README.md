@@ -32,8 +32,10 @@ custom elements (`<orchestra-player>`, `<orchestra-conductor>`); there is no fra
 
 7. **Close concert hall** ends the session: every connection is dropped, players' screens draw a curtain with a thank-you,
    and each device closes its audio, stops its timers and releases the screen wake lock. The hall's Durable Object
-   is left with no sockets or alarms and can be evicted; a closed hall cannot be reopened, and anyone opening it
-   later gets the curtain as a static page with no script.
+   then deletes everything it stored (`deleteAll()`), so the object itself is gone: a closed hall cannot be
+   reopened, and its address answers "There is no concert hall" like any code that was never used. A code that
+   has no hall never gets storage either: the tables are made when a hall is opened, not when it is looked up.
+   A hall that is never closed is deleted the same way once nobody has been connected to it for two weeks.
 
 The conductor page links to a **big-screen view** (`/ABC-123/screen`) to project behind you: the join QR code and
 address, the number of players who have joined, and the countdown and bar position during the piece. It is public and
@@ -60,7 +62,7 @@ spaced pattern over the recording; a device that is not clearly heard is left un
 
 ### Durable Object
 
-`src/do.ts` — one `OrchestraDO` per concert hall.
+`src/do.ts` — one `ConcertHallDO` per concert hall.
 
 - **SQLite** holds what must survive: the conductor token hash, the selected score, the scheduled performance, and
   each player's name and part (so a reload or reconnect keeps them).

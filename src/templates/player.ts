@@ -70,6 +70,6 @@ export function renderPlayer(roomId: string, state: RoomState, score: Score, nam
     </orchestra-player>
     <div class="glow" data-glow aria-hidden="true"></div>
 
-    ${curtain(false)}`,
+    ${curtain()}`,
   });
 }
